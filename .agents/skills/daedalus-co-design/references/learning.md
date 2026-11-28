@@ -653,6 +653,13 @@ frames. [Preview stream parser](../../../../submodules/daedalus-agent/frontend/s
 - **Recheck:** discovery/cache rules, SDK error representations, MCP envelopes,
   command execution, or mutation verification contracts change.
 
+At Context `fc8e9eb`, a synthetic Kubernetes API returned 403 for each of
+the four control-plane pod lists. The cluster summary still reported
+`healthy: true`. Empty lists and pods without container statuses produced the
+same result. An observed unready container produced false. Exercise missing
+coverage as well as positive and negative readiness when changing a summary
+the Agent uses to answer health questions. [Summary implementation](../../../../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/client.go)
+
 ## L027: Responses snapshots must survive every accumulation boundary
 
 - **Status:** verified synthetic regressions through built gateway/runtime,
@@ -1022,6 +1029,15 @@ fixture, this recovered the turn after one HTTP 503 with zero new submissions
 or conversation writes. Recheck these paths when changing stream failure
 handling, lease handoff, history recovery or persisted state formats.
 
+On November 28, an Agent run completed six tools. The next model-call ID linked
+the failed continuation to a Dynamo warning about malformed tool arguments.
+The serving request recorded success. With the production Agent and gateway
+binaries, a complete proposal containing a malformed call and a valid sibling
+ended the synthetic run. Neither proposal executed and the earlier receipt
+survived. When testing a correction, count actual executions and preserve
+partial text once. Include an incomplete stream and an explicit provider
+rejection as controls. The live terminal payload was unavailable.
+
 ## L038 — Required report submission needs its own correction budget
 
 An autonomous run on November 26, 2026 ended after two different validation
@@ -1103,6 +1119,51 @@ used the high fallback for a simple arithmetic request with Elephant's prompt
 fitter (`token_count_mismatch`). Sending the same question directly to the
 local scorer selected low. A 14,947-token decision took 39.3 seconds. When
 changing runtimes, check the prompt format and time a near-limit request.
+
+With the local profile at Switchyard `264e5ed`, ten successful first-round
+decisions joined by Agent call ID had a median scoring time of 8.30 seconds.
+The median first Agent stream event was 8.70 seconds. Measure the paired
+decision and first useful output on long tasks before changing classification
+input. Count fallback warnings and reused decisions separately.
+
+## L042 — Check which memory reaches the first model request at the deadline
+
+On November 28, three Agent preparations emitted `memory_context_unavailable`
+at about 2.5 seconds. The warning combines timeout and error. In the deployed
+Agent binary, synthetic past-lookups lost an already completed recall when a
+page was slow, and lost an already completed page when recall was slow. Both
+markers reached the model when both reads finished. A second identity
+received only its own markers. When changing the preparation deadline or its
+join, delay each branch independently and inspect the actual model input.
+The live warning leaves the cause of each individual miss open.
+[Memory preparation](../../../../submodules/daedalus-agent/builder/runtime/src/preparation.rs) · [Evidence assembly](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs)
+
+The deployed fix keeps completed reads in request-local storage and cancels
+unfinished work at the original deadline. A release-binary replay passed both
+one-slow cases, both-ready, both-slow and second-user controls. Delay an
+individual page detail as well as page search when changing this path. A
+higher-ranked page can stall while a lower-ranked page is available.
+
+## L043 — Verify a decision checkpoint on matched inputs and real answers
+
+On one GB10, Groundhog and Bison selected the same routes on six scored inputs.
+The long and near-limit decisions fell by 71% and 72%. A longer streamed task
+from a LAN client returned the correct answer in 6.7 seconds, down from 13.5.
+These observations used the same serving limit, routing criteria and answering
+model. Compare accepted scores, over-budget fallback and time to the first
+useful answer independently. Include typed visual decisions when a scorer serves
+the same API to other consumers.
+[Groundhog decision profile](../../../../submodules/daedalus-switchyard/config/decision/groundhog.toml) · [Input-budget behavior](../../../../submodules/daedalus-switchyard/docs/decision-input-limits.md)
+
+## L044 — Preserve unknown readiness through both Kubernetes health tools
+
+A denied or empty component list and missing container readiness each leave
+the control plane partially observed. The summary and detailed health tools
+now return `status = "unknown"` with `healthy = null` in those cases. An
+observed unready component still establishes `unhealthy` when another list
+is denied. Exercise the serialized results from both tools with a fixture,
+then call the live tool through the Agent to check the consumer path.
+[Control-plane aggregation](../../../../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/control_plane.go) · [Coverage cases](../../../../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/control_plane_test.go)
 
 ## Q002: open findings and decisions
 
