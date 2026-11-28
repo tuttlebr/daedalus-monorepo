@@ -481,6 +481,17 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
 - **Recheck:** gateway merge or translation patches, the pinned upstream build,
   provider payload defaults or new direct callers.
 
+On November 28, 2026, two automation previews completed at the local Inkling
+service and failed in the frontend. Dynamo emitted a separate
+`reasoning_dispatch` event. Switchyard forwarded its `index` and
+`reasoning_content` fields with a `model` field and no SSE event name. The
+preview parser expected `choices` on every JSON event. Removing only that frame
+from three live replies recovered a capability block, a clarification and a
+valid recurring rule. An isolated change against Agent `2c016b2d` recovered
+the same results with the original streams. When revisiting this path, test
+both forms of the dispatch alongside in-band errors and missing terminal
+frames. [Preview stream parser](../../../../submodules/daedalus-agent/frontend/server/autonomy/planResponse.ts)
+
 ## L019: the gateway and the agent both retry, and the counts multiply
 
 - **Status:** verified on the built joint boundary and in the patched gateway
