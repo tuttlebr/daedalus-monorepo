@@ -1,12 +1,9 @@
 # Daedalus stack
 
-Daedalus combines a chat application and agent runtime with model routing,
-isolated execution, and information services. Start with the Agent for a working
-chat loop, then add the services your workflow needs. The six submodules are
-independently versioned and each owns its deployment and tests.
-
-The [service integration guide](docs/service-integration.md) follows requests
-across repositories and explains the configuration needed at each connection.
+Start with the Agent to run a local chat session. Add Switchyard for model
+routing, Dynamo to serve a local model, Sandbox to execute code, Context to
+search documents, or Hindsight to retain user memory. Each of the six
+submodules has its own release and tests.
 
 | Application | Ownership | Documentation |
 | --- | --- | --- |
@@ -30,11 +27,9 @@ flowchart LR
     Context --> Storage[Milvus and document sources]
 ```
 
-The Agent runs the model/tool loop. After a model proposes a tool call, the Agent
-executes it and includes its result in the next model request. Switchyard routes
-that request and streams the provider's response. Sandbox and Context APIs are
-direct tool dependencies of the Agent. The Agent reads and retains durable
-memory through its Hindsight adapter.
+When a model requests a tool, the Agent checks the call, executes it and sends
+the result in the next model request. Switchyard streams the selected provider's
+reply. The Agent calls Sandbox, Context and Hindsight directly.
 
 ## Start developing
 
@@ -59,29 +54,30 @@ up GPU retrieval services or a sandbox to develop the chat loop.
 | Local serving, GPU recipes or worker configuration | [Dynamo development](submodules/daedalus-dynamo/README.md) |
 | Connections between services or a complete task flow | [Service integration](docs/service-integration.md) |
 
-Each owner's `AGENTS.md` and contributor guide describe its local checks. Keep
-application changes in that submodule; use the parent for shared guidance.
+Check the owner's `AGENTS.md` before editing a submodule. Keep shared integration
+guidance in the parent repository.
 
 ## Shared contracts
 
-Automatic routing chooses `max`, `high`, `low` or `instant` for the task and
-keeps the selected target through its tool continuations. Explicit public aliases and provider-native
-reasoning values are separate contracts. Omission of the Agent's `model_profile`
-uses its configured main model; set that model to `daedalus` at the Switchyard
-endpoint for automatic routing. `none` is not a public effort option. Discover Switchyard's
-`routes_*.toml` files and explicitly select a route file for probes or deployment.
+With `model_profile` omitted, the Agent uses its configured main model. Set it
+to `daedalus` at the Switchyard endpoint for automatic routing. The classifier
+chooses `max`, `high`, `low` or `instant` for the task. The Agent carries the
+target that served the response into later tool rounds. Each Switchyard
+`routes_*.toml` profile defines its public aliases and provider reasoning
+settings. Select a profile explicitly for probes or deployment. The public
+`none` effort option is retired.
 
-Context's topology, RAG schema, collection and environment contracts define its
-service settings. Generate consumer settings with its `make render-agent-env`,
-then reconcile them with the agent workflow and Helm values. Generation does not
-deploy services or provide credentials. Query and ingestion embedding spaces must
-match beyond vector dimension. Check citations, collection state and actual agent
-results separately from provider readiness.
+In Context, `make render-agent-env` prints consumer settings from the stack
+contracts. Apply them to the Agent workflow and Helm values, and supply credentials
+separately. Use the same embedding model revision and role templates for queries
+and ingested documents. Check collection state and run a known query through
+the Agent to verify that it cites the expected passage.
 
-Sandbox v1 execution uses authenticated discovery and structured requests. An
-uncertain execution POST must not be blindly replayed. Workspaces are pod-local;
-collected files require agent publication to become downloadable. Exploration v2
-has separate grants, durable jobs, storage and recovery contracts.
+Sandbox v1 supports authenticated discovery and structured execution requests.
+If the connection drops after an execution POST, the command may have run.
+Files stay on the serving pod until they expire or the pod is replaced. To give a
+user a download link, the Agent collects the file and publishes it through the
+frontend. Exploration v2 uses signed grants, durable jobs and file snapshots.
 
 The [service integration guide](docs/service-integration.md) explains these
 connections with configuration mappings and request flows. For measured changes
@@ -107,12 +103,10 @@ Hindsight's `make deploy` checks storage before reconciling its pinned chart.
 If the database claim is inaccessible, recovery can select a new empty volume.
 Dynamo's `make deploy "$recipe"` takes a selected model values file.
 
-Keep release names, namespaces and storage settings stable when updating an
-installation. Normal deployment does not uninstall releases, delete namespaces
-or PVCs, reset databases, or rebuild collections. Pinned third-party services
-retain their owning deployment contracts. Application pods may restart; sandbox
-v1 workspaces remain pod-local temporary state. Deployment is not a storage
-migration or a durable checkpoint of in-flight work.
+Keep release names, namespaces and storage settings stable during an update.
+Normal deployment preserves releases, namespaces, claims and collections.
+Pods can restart during a rollout, interrupting Agent runs and losing pod-local
+v1 workspaces. Use the owner's migration or recovery procedure for storage changes.
 
 See each submodule's deployment guide for preflight checks, component selection,
 image configuration and rollout verification. These commands write registries

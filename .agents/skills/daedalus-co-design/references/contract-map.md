@@ -29,9 +29,9 @@ resolves to a local serving release, follow the [Dynamo contract](dynamo-contrac
 - Main endpoint/name come from environment-backed configuration. Autonomous
   requests can use a separate endpoint/model; not every request necessarily
   traverses Switchyard.
-- The generic agent schema accepts six canonical effort labels; the shipped
-  DeepSeek workflow configures only instant, low, high and max. Omission uses
-  the configured main model; automatic routing is not an effort value. Retired
+- The generic Agent schema accepts six canonical effort labels. The full
+  workflow configures instant, low, high and max. Its main model comes from
+  `TOOL_CALLING_LLM_MODEL_MODEL`. Omitting the profile uses that model. Retired
   `default`, `deep`, `deep_max`, and `none` values/config mappings are rejected, including
   stored jobs. Shipped request/skill promotions are unset. Reconcile older
   deployment overrides and queued requests before rollout.
@@ -62,12 +62,14 @@ resolves to a local serving release, follow the [Dynamo contract](dynamo-contrac
   Roll out the SSE consumer before the runtime/gateway; legacy direct JSON clients
   must migrate. This is the user's explicit streaming policy, not a generic
   recommendation for upstream Switchyard deployments.
-- Retries exist at two layers. A gateway client retries twice before a response
-  when `max_retries` is unset, and has no upstream deadline when `timeout_ms` is
-  unset; no provider file sets either. The automatic route then tries
-  `default_target`. The agent retries each failed attempt again. Count the
-  product, not one setting. After a response starts only the agent retries, and
-  only on the gateway's `upstream transport error: ` stream frame.
+- Count attempts at both the gateway and the Agent. The shipped provider clients
+  leave `max_retries` and `timeout_ms` unset. The gateway allows two retries
+  before a response and sets no upstream deadline. The automatic route can then
+  try a different `default_target`. After streaming starts, the Agent handles
+  retryable transport errors, including Switchyard’s `upstream transport error: `
+  frame, inactivity and eligible decode errors within its own retry budget.
+  The final plain-text briefing fallback has its own timeout and skips retries.
+  [Agent retry loop](../../../../submodules/daedalus-agent/builder/runtime/src/agent.rs)
 
 Check both the first request's classification event and subsequent reuse events
 when verifying the agent/gateway contract. Confirm provider KV hits separately

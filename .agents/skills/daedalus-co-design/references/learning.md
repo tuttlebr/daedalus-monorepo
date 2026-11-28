@@ -1165,21 +1165,32 @@ is denied. Exercise the serialized results from both tools with a fixture,
 then call the live tool through the Agent to check the consumer path.
 [Control-plane aggregation](../../../../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/control_plane.go) · [Coverage cases](../../../../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/control_plane_test.go)
 
+## L045 — Check memory role names against the selected gateway profile
+
+On 2026-11-28, composing all eight Switchyard profiles at `16a7456` found no
+route for `daedalus/local`, `daedalus/hindsight-local` or `daedalus/none`.
+Hindsight `c9184a9` still names them for main/reflect, background text and
+vision. Its chart validation passes with those values. Before sending memory
+content, compare each effective role with the gateway's mounted configuration
+and check its destination and fallback. Repeat after a role override or route
+change. [Hindsight role settings](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Route composition](../../../../submodules/daedalus-switchyard/README.md#composing-configurations)
+
 ## Q002: open findings and decisions
 
-From this run's read-only source reviews, with the cited settings re-read in
-source; nothing here was exercised at runtime. Not fixed because each needs an
-owner decision, a model or cluster, or a measurement. Decided earlier (user,
-2026-11-09): provider affinity is Switchyard's `extra_headers`; a
-deployment-wide `GLOBAL_SESSION_ID` is intended; the agent's unused
-`x-switchyard-session-id` is a cleanup candidate, not a contract.
+These questions began with the November 10 source review. Treat the counts and
+timeout examples below as observations from that review and its follow-ups.
+Recheck them against the selected configuration before starting a trial. On
+November 9 the user confirmed that Switchyard's `extra_headers` owns provider
+affinity and that a deployment-wide `GLOBAL_SESSION_ID` is intentional. The
+Agent's `x-switchyard-session-id` remains a cleanup candidate.
 
-- **Model path.** Choose the retry owner and pin `max_retries`/`timeout_ms` per
-  client (L019); with no upstream deadline the agent's 60 s idle timer is the
-  only bound. Nothing probes the `decision-api` classifier before deployment,
-  gateway readiness ignores it, and no repository defines that service: when it
-  is unreachable every automatic call waits up to 2 s and runs at
-  `default_target`. The selected provider file is not recorded on the workload.
+- **Model path.** Measure gateway and Agent retry counts together before choosing
+  per-client `max_retries` and `timeout_ms` (L019). The Agent has a model idle
+  timer and a whole-run deadline. Switchyard checks its own process at
+  `/health`. Check the separately deployed decision service with a new automatic
+  task. Groundhog has a 45-second classification deadline and Elephant has a
+  2-second deadline. A failed decision selects `default_target`. Compare the
+  mounted routes with the explicitly selected source.
 - **Sandbox.** One execution per pod plus ClientIP affinity gives the single
   backend one slot; a busy 429 is returned to the model unretried although
   nothing ran. Up to 1 MiB of stdout/stderr enters model history uncapped. The
