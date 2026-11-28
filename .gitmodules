@@ -10,3 +10,9 @@
 [submodule "submodules/daedalus-context"]
 	path = submodules/daedalus-context
 	url = https://github.com/tuttlebr/daedalus-context.git
+[submodule "submodules/daedalus-dynamo"]
+	path = submodules/daedalus-dynamo
+	url = https://github.com/tuttlebr/daedalus-dynamo.git
+[submodule "submodules/daedalus-hindsight"]
+	path = submodules/daedalus-hindsight
+	url = https://github.com/tuttlebr/daedalus-hindsight.git

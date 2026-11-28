@@ -16,11 +16,29 @@ ROOT = Path(__file__).resolve().parents[4]
 SOURCE_REPOS = (
     ".", "submodules/daedalus-agent", "submodules/daedalus-switchyard",
     "submodules/daedalus-sandbox", "submodules/daedalus-context",
+    "submodules/daedalus-hindsight", "submodules/daedalus-dynamo",
 )
 DEFAULT_PREFIXES = (
     "daedalus-backend-", "switchyard-", "decision-api-",
     "daedalus-autonomous-agent-", "daedalus-frontend-stream-worker-",
 )
+
+# Only indexed source inputs from these owners enter the manifest. Site-local
+# overrides, credentials, generated Helm renders and model data stay out.
+TRACKED_CONTRACTS = {
+    "submodules/daedalus-hindsight": (
+        "Makefile", "charts/daedalus-hindsight/Chart.yaml", "charts/daedalus-hindsight/Chart.lock",
+        "charts/daedalus-hindsight/values.yaml", "charts/daedalus-hindsight/values.schema.json",
+        ":(glob)charts/daedalus-hindsight/templates/*", "docker/switchyard_completion.py",
+        "docker/nemotron_embeddings.py", "patches/retain-content-attachment-boundary.patch",
+    ),
+    "submodules/daedalus-dynamo": (
+        "Makefile", "scripts/model_values.py", "scripts/render-inference-gateway.sh",
+        "charts/dynamo-model/Chart.yaml", "charts/dynamo-model/values.yaml",
+        "charts/dynamo-model/values.schema.json", ":(glob)charts/dynamo-model/templates/*",
+        ":(glob)values/**/*.yaml",
+    ),
+}
 
 
 def utc_now():
@@ -32,6 +50,12 @@ def positive(value):
     if number <= 0:
         raise argparse.ArgumentTypeError("must be positive")
     return number
+
+
+def nonempty(value):
+    if not value.strip():
+        raise argparse.ArgumentTypeError("must be nonempty")
+    return value
 
 
 def command(argv, timeout, cwd=None):
@@ -46,13 +70,18 @@ def command(argv, timeout, cwd=None):
         return 127, b"", str(exc).encode()
 
 
+def git(path, *args):
+    # An empty, uninitialized submodule directory otherwise inherits the parent HEAD.
+    return command(["git", "-C", str(path), "--git-dir=.git", "--work-tree=.", *args], 5)
+
+
 def source_state(path):
     result = {}
     for key, args in (
         ("head", ["rev-parse", "HEAD"]),
         ("status", ["status", "--short"]),
     ):
-        code, out, _ = command(["git", "-C", str(path), *args], 5)
+        code, out, _ = git(path, *args)
         result[key] = out.decode(errors="replace").strip() if code == 0 else None
     return result
 
@@ -90,7 +119,9 @@ def pod_summary(pod):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--context", required=True, help="explicit kube context")
+    parser.add_argument("--context", required=True, type=nonempty, help="explicit kube context")
+    parser.add_argument("--namespace", default="daedalus", type=nonempty,
+                        help="single namespace to capture (default: daedalus)")
     parser.add_argument("--since-minutes", type=positive, default=30)
     parser.add_argument("--tail", type=positive, default=500, help="lines per container")
     parser.add_argument("--limit-bytes", type=positive, default=262144,
@@ -100,7 +131,7 @@ def main():
     parser.add_argument("--budget-seconds", type=positive, default=180,
                         help="total Kubernetes collection deadline")
     parser.add_argument("--max-pods", type=positive, default=30)
-    parser.add_argument("--pod-prefix", action="append",
+    parser.add_argument("--pod-prefix", action="append", type=nonempty,
                         help="repeat to replace default pod-name prefixes")
     args = parser.parse_args()
     os.umask(0o077)
@@ -112,7 +143,7 @@ def main():
     prefixes = args.pod_prefix or list(DEFAULT_PREFIXES)
     manifest = {
         "started_utc": started.isoformat(), "context": args.context,
-        "namespace": "daedalus", "since_time": since,
+        "namespace": args.namespace, "since_time": since,
         "limits": vars(args), "pod_prefixes": prefixes, "commands": [],
         "gaps": [], "pods": [], "source": {}, "source_sha256": {},
         "raw_sensitive_logs": True,
@@ -136,11 +167,22 @@ def main():
         "Makefile", "docker-compose.yaml", "scripts/contextctl.py",
         "scripts/render_refresh_contract.py",
     ))
+    for name, patterns in TRACKED_CONTRACTS.items():
+        repo = ROOT / name
+        code, paths, _ = git(repo, "ls-files", "--cached", "-z", "--", *patterns)
+        if code:
+            manifest["gaps"].append(f"Source fingerprints unavailable: {name}")
+            continue
+        for entry in paths.split(b"\0"):
+            if entry:
+                path = repo / os.fsdecode(entry)
+                if not path.is_symlink():
+                    files.append(path)
     for path in files:
         if path.is_file():
             manifest["source_sha256"][str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
     deadline = time.monotonic() + args.budget_seconds
-    kubectl = ["kubectl", "--context", args.context, "--namespace", "daedalus",
+    kubectl = ["kubectl", "--context", args.context, "--namespace", args.namespace,
                f"--request-timeout={args.timeout}s"]
 
     def capture(label, arguments, retain=True):

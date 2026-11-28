@@ -10,7 +10,9 @@ agent/sandbox ownership map, source paths, and focused validation, read
 The information path is context ingestion/storage/retriever services -> agent
 retrieval or MCP tool result -> model continuation through Switchyard. Read
 [context-contract.md](context-contract.md) for its ownership, source paths and
-validation. Hindsight is an external integration, not a fifth owned submodule.
+validation. For the Agent's direct bank-scoped memory calls, follow the
+[Hindsight contract](hindsight-contract.md). When a configured provider URL
+resolves to a local serving release, follow the [Dynamo contract](dynamo-contract.md).
 
 | Concern | Agent: `submodules/daedalus-agent` | Gateway: `submodules/daedalus-switchyard` | Joint check |
 | --- | --- | --- | --- |
@@ -75,8 +77,10 @@ keys and Helm precedence, then verify the relevant protocol through the consumer
 
 ## Deployment entrypoint contract
 
-Each application exposes `make deploy` for current-checkout image publication
-and in-place Kubernetes reconciliation, following the agent's existing pattern.
+Agent, Switchyard, Sandbox and Context expose `make deploy` for current-checkout
+image publication and in-place reconciliation. Hindsight's guarded deployment
+reconciles a pinned chart and retained storage. Dynamo deploys an explicitly
+selected values recipe and builds images as that recipe requires.
 Respect component selection and saved local settings; Switchyard's explicit
 provider choice may be persisted as `ROUTES_FILE` in `.env`. Do not choose a
 provider implicitly. Validate settings before writes, pass freshly published

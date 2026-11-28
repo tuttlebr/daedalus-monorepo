@@ -10,8 +10,10 @@ Keep current reusable knowledge, not a run transcript. Follow
   cross-consumer regression and fixes a generated-ingestion-settings omission.
 - **Evidence:** context `ef90bcd2ec28ef12673bb887f200f0ed9724b823` and agent
   `1764e085c116e8cd618c1e6989416cad65d2a80c`. Context topology separates storage,
-  embedding/reranking, ingestion and infrastructure MCP services; Hindsight is
-  an external owner. `contextctl.agent_env` generates retrieval and MCP settings
+  embedding/reranking, ingestion and infrastructure MCP services. At this
+  revision the parent tracked Hindsight as an external dependency. The
+  current [Hindsight contract](hindsight-contract.md) covers the sibling
+  deployment repository. `contextctl.agent_env` generates retrieval and MCP settings
   consumed by the agent workflow. Both checked-in environment contracts validate.
 - **Action:** assess the affected service and agent consumer, distinguish
   embedding-space compatibility from dimension equality, and validate evidence
@@ -23,7 +25,7 @@ Keep current reusable knowledge, not a run transcript. Follow
   collector regression covers fourth-repository provenance, contract hashes,
   selected context logs and exclusion of private environment content.
 - **Limit:** source/schema checks do not establish deployed model or corpus
-  state, retrieval quality, full-path performance or external Hindsight health.
+  state, retrieval quality, full-path performance or Hindsight health.
   Runtime coverage requires the context owner's environment/context prerequisites.
 - **Recheck:** topology/ownership, consumer environment generation, embedding
   space, collection aliases, endpoint shapes or health/permission semantics change.
@@ -44,6 +46,15 @@ Keep current reusable knowledge, not a run transcript. Follow
   joint-path test demonstrated during skill creation. Subsequent removal is
   covered by L005; historical evidence above is not a current source default.
 - **Recheck:** mapping, environment defaults or route inventory changes.
+
+On November 28, 2026, Hindsight chart `c9184a92` configured `daedalus/local`
+and `daedalus/hindsight-local` for text operations. Its environment example
+also selected the legacy `daedalus/none` for consolidation and page refresh.
+The composed local and Baseten profiles at Switchyard `264e5ed` each exposed
+`daedalus` and its four effort aliases. Hindsight's three routing tests
+passed against its own configuration. Compare each effective role with the
+mounted route inventory when diagnosing retention or recall. This comparison
+covered source defaults. [Historical Switchyard aliases](../../../../submodules/daedalus-switchyard/docs/local-model-pin.md)
 
 ## L002: sampled gateway telemetry does not establish agent provenance
 
@@ -367,7 +378,7 @@ Keep current reusable knowledge, not a run transcript. Follow
   Switchyard `6088c2f`, context `4b9e7bf` and sandbox `ba97474`. Agent already
   built/published and deployed immutable references. Switchyard, context and
   sandbox v2 reused published images; sandbox v1 already built/pushed through its
-  deployment script, but sandbox had no root Make target. All four now expose
+  deployment script, but sandbox had no root Make target. Those four then exposed
   `make deploy` for current-checkout deployment while retaining durable assets.
 - **Verification:** synthetic clients exercise public Make entrypoints, explicit
   settings/component selection, preflight/build/push failures and exact image
@@ -377,7 +388,7 @@ Keep current reusable knowledge, not a run transcript. Follow
   Chart checks retain existing PVC/resource wiring; no teardown path was added.
 - **Action:** keep prebuilt/restart operations explicit, preserve saved provider
   selection, and verify newly published image identity at the workload boundary.
-  Upstream images and external Hindsight retain their owners. Ordinary source
+  Hindsight manages its pinned upstream images in its deployment repository. Ordinary source
   review does not authorize running the deployment or publishing images.
 - **Related regression:** sandbox's controller now launches the image recorded
   by the persisted run/session, not its newly deployed global default. Retain
