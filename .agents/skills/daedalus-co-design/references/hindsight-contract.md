@@ -12,9 +12,10 @@ services. [Agent adapter](../../../../submodules/daedalus-agent/builder/runtime/
 1. Check the Agent's effective memory mode and path. Follow the retain
    submission, its asynchronous operation, and then recall, reflection or page
    lookup for the same synthetic user. Compare the evidence that actually
-   reached the next Agent turn. Automatic memory injection has a preparation
-   deadline and is skipped for autonomous requests. Queue acceptance alone
-   leaves retention unverified. [Memory retrieval](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs) · [Turn preparation](../../../../submodules/daedalus-agent/builder/runtime/src/preparation.rs)
+   reached the next Agent turn. Interactive preparation keeps the session
+   brief, pages and facts that finish within its shared deadline. Autonomous
+   requests skip automatic injection. Check that retention finishes after the
+   queue accepts it. [Memory retrieval](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs) · [Turn preparation](../../../../submodules/daedalus-agent/builder/runtime/src/preparation.rs)
 2. For model failures inside Hindsight, identify the operation's own model,
    base URL and transport. Retain, consolidation, reflect, page refresh and
    vision can use different settings from the Agent and from one another.
@@ -22,7 +23,8 @@ services. [Agent adapter](../../../../submodules/daedalus-agent/builder/runtime/
    Switchyard profile, the actual local destination, and the patched
    text/attachment boundary. If the alias is absent, record the mismatch
    before sending protected data. Check the effective environment as well as
-   chart defaults. The image's Chat stream adapter activates on the in-cluster
+   chart defaults. The shipped Switchyard profiles omit the chart's default
+   main, background and vision aliases. The image's Chat stream adapter activates on the in-cluster
    Switchyard hostname. [Text and attachment routing](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Stream adapter](../../../../submodules/daedalus-hindsight/docker/switchyard_completion.py) · [Historical Switchyard aliases](../../../../submodules/daedalus-switchyard/docs/local-model-pin.md)
 3. For embedding or reranking changes, match Hindsight's adapter, query and
    passage roles, model revision and stored vector space to Context's serving

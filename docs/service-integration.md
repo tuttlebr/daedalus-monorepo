@@ -1,8 +1,7 @@
 # Developing across Daedalus services
 
-Use this guide when a feature crosses repository boundaries. Each service guide
-owns its detailed setup; this page explains what to connect, which configuration
-controls it, and how a result returns to the user.
+The Agent sends model requests to Switchyard and calls tools directly. A
+tool-backed answer passes through both connections before it reaches the user.
 
 ## Follow a tool-backed answer
 
@@ -33,10 +32,9 @@ sequenceDiagram
     Agent-->>UI: Run events and completion
 ```
 
-The Agent owns the loop and waits for a complete model response before executing
-its proposed tools. Switchyard chooses and calls models. Context provides
-information and infrastructure tools; Sandbox executes code. A model request
-can use several of these services over successive rounds.
+The Agent waits for a complete model response before executing its proposed
+tools. A single run can retrieve documents from Context, execute code in
+Sandbox and use both results in the next model call.
 
 The frontend authenticates users, admits jobs and stores chat state in Redis.
 Stream workers consume backend SSE, persist output and notify the browser over
@@ -73,13 +71,13 @@ The full workflow maps `max`, `high`, `low` and `instant` to explicit aliases;
 the minimal local workflow does not configure that mapping. Additional generic
 Agent effort labels do not create gateway routes.
 
-In Switchyard, discover `routes_*.toml` and select a profile explicitly. Shared
-classifier settings live in `config/decision/bison.toml` for the local Bison model
-or `config/decision/elephant.toml` for self-hosted SGLang, category policy in
-`config/routing/four-category.toml`, and provider definitions in `config/llms/`.
-The blended profile selects targets from more than one provider. Read the composed
-target's model and `extra_body` to determine native reasoning settings; a category
-name is not a promise about a provider's reasoning, speed or price.
+In Switchyard, select a root `routes_*.toml` file and follow its includes. All
+shipped profiles select local Groundhog through `config/decision/groundhog.toml`.
+Bison and Elephant have separate decision fragments for custom profiles.
+`config/routing/four-category.toml` defines the shared category policy.
+The files in `config/llms/` define provider clients and targets. The blended
+profile uses several providers. Read each composed target's model and
+`extra_body` for the reasoning settings sent upstream.
 
 An automatic task uses the separately deployed decision service for its initial
 choice. Tool continuations reuse the target and skip the judge. Classification
@@ -102,8 +100,7 @@ correlation ID.
 
 ## Connect the information layer
 
-Context is a collection of APIs, rather than one proxy endpoint. Generate its
-consumer settings from the Context root:
+Each Context service has its own API. Generate their settings from the Context root.
 
 ```bash
 make render-agent-env
@@ -148,10 +145,14 @@ Configure `NV_INGEST_HOST` and `NV_INGEST_PORT` for Agent ingestion; setting onl
 upload metadata.
 
 The Agent derives a bank from the authenticated user and calls Hindsight
-directly for recall and retention. The Hindsight submodule owns the deployment,
-upstream image adaptations and persistent store. Context can coordinate that
-deployment and supply embedding and reranking services. Redis chat history,
-Milvus documents and Hindsight memory have separate retention rules.
+directly for recall and retention. During interactive preparation it keeps
+memory reads that finish before the shared deadline. Autonomous requests skip
+automatic memory injection. Hindsight owns the API images and database.
+Context can deploy Hindsight and supply its embedding and reranking services.
+Before enabling memory, check the model for each Hindsight role against the
+selected gateway routes. The chart's default aliases for text and vision are
+absent from the shipped Switchyard profiles. Redis chat history, Milvus
+documents and Hindsight memory have separate retention rules.
 [Hindsight integration](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md)
 
 ### Infrastructure tools
@@ -210,6 +211,8 @@ The repositories provide different local checks:
 | Switchyard | `python3 -m unittest discover -s tests -v` | Route composition and gateway contracts; HTTP tests need `SWITCHYARD_TEST_BINARY` |
 | Context | `make validate-context` | Stack contracts, contract tests and seven owned charts without cluster access |
 | Sandbox | `python3 -m unittest discover -s tests -v` | V1 server/tooling and deployment contracts; v2 database tests use a separate disposable database |
+| Hindsight | `make validate` | Pinned chart, environment overrides, storage, recovery and routing contracts |
+| Dynamo | `make check-recipe "$recipe"` | Lints and renders the selected recipe, including its inherited values |
 
 For a model transport change, exercise the built Agent through the built gateway
 with a synthetic provider, including a tool continuation and a terminal error.
@@ -245,12 +248,13 @@ step is repaired, repeat the original task through its consumer.
 
 ## Deploy a connected stack
 
-Each repository's `make deploy` publishes its selected owned images and reconciles
-its services. There is no parent command that installs every dependency. Configure
-the model/decision services, selected Context services and selected sandbox APIs,
-then configure the Agent to use their reachable endpoints and credentials.
-Context component selections do not automatically add dependencies. Its Compose
-file is an image inventory; its runtime deployment is Kubernetes.
+Deploy from each owning repository. Agent, Switchyard, Sandbox and Context
+build and publish the selected images they maintain. Hindsight reconciles its
+pinned chart and checks database storage. Dynamo takes a values file and builds
+images when its recipe calls for them. Configure the model and decision services,
+the Context components and the sandbox APIs your workflow needs. Then give the
+Agent their endpoints and credentials. Select Context dependencies explicitly.
+Its Compose file defines images for the Kubernetes deployment.
 
 Update both ends of each network connection: backend egress and provider ingress,
 including their actual namespaces, labels and ports. Service environment variables

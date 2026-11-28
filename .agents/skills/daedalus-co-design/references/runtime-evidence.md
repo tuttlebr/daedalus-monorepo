@@ -1,10 +1,18 @@
 # Runtime evidence and learning
 
-From the monorepo root, pin the intended context explicitly:
+From the monorepo root, export the Context settings and pass the approved
+context and namespace explicitly. For the reference installation:
 
 ```bash
-python3 .agents/skills/daedalus-co-design/scripts/capture_runtime.py \
-  --context kubernetes-admin@kubernetes --since-minutes 30
+(
+  set -ea
+  source submodules/daedalus-context/.env
+  set +a
+  export EXPECTED_CONTEXT='kubernetes-admin@kubernetes'
+  test "$(kubectl --context "$EXPECTED_CONTEXT" --namespace daedalus config current-context)" = "$EXPECTED_CONTEXT"
+  python3 .agents/skills/daedalus-co-design/scripts/capture_runtime.py \
+    --context "$EXPECTED_CONTEXT" --namespace daedalus --since-minutes 30
+)
 ```
 
 The collector defaults to namespace `daedalus`, pins context on every cluster call,
