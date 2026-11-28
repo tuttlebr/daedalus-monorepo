@@ -25,6 +25,10 @@ context or sandbox only when their output or metadata contributes to the change.
   and backend pool when visible, and account for minimum cacheable length,
   block size, expiration, eviction and load where relevant. Assume a new provider
   starts cold unless shared cache behavior is established.
+- For Dynamo, pin the resolved recipe, worker placement, active context
+  limit and KV settings. Compare matched warm and cold requests through the
+  same destination and check worker cache usage alongside task latency.
+  [Dynamo serving contract](dynamo-contract.md)
 - Compare synthetic requests at both wire boundaries and locate the first
   difference in the rendered token prefix when the tokenizer and template are
   available. Use provider cache metrics or reported usage to establish hits on

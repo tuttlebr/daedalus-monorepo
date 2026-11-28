@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -37,16 +38,20 @@ def pod(name, restarts=0):
 
 
 class CaptureTest(unittest.TestCase):
-    def run_capture(self, root, pods, fail_previous=False, extra=(), log=b"timestamp event\n"):
+    def run_capture(self, root, pods, fail_previous=False, extra=(), log=b"timestamp event\n",
+                    namespace=None, prefix="switchyard-"):
         calls = []
+        real_command = capture.command
 
         def fake_command(argv, timeout, cwd=None):
             calls.append(argv)
             self.assertGreater(timeout, 0)
             if argv[0] == "git":
+                if (Path(argv[2]) / ".git").exists():
+                    return real_command(argv, timeout, cwd)
                 return 0, b"fixture-sha\n" if "rev-parse" in argv else b"", b""
             self.assertEqual(argv[:6], ["kubectl", "--context", "fixture-context",
-                                       "--namespace", "daedalus", "--request-timeout=15s"])
+                                       "--namespace", namespace or "daedalus", "--request-timeout=15s"])
             if "get" in argv:
                 return 0, json.dumps({"items": pods}).encode(), b""
             self.assertIn("logs", argv)
@@ -59,9 +64,11 @@ class CaptureTest(unittest.TestCase):
         output = io.StringIO()
         old_mask = os.umask(0o077)
         try:
+            argv = ["capture", "--context", "fixture-context", "--pod-prefix", prefix, *extra]
+            if namespace is not None:
+                argv.extend(["--namespace", namespace])
             with patch.object(capture, "ROOT", root), patch.object(capture, "command", fake_command), \
-                    patch.object(sys, "argv", ["capture", "--context", "fixture-context",
-                                               "--pod-prefix", "switchyard-", *extra]), \
+                    patch.object(sys, "argv", argv), \
                     contextlib.redirect_stdout(output):
                 code = capture.main()
         finally:
@@ -147,6 +154,56 @@ class CaptureTest(unittest.TestCase):
             key = str(fragment.relative_to(root))
             self.assertNotEqual(before["source_sha256"][key], after["source_sha256"][key])
             self.assertNotIn(str((gateway / ".env").relative_to(root)), after["source_sha256"])
+
+    def test_memory_and_serving_source_provenance_and_selected_namespace(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            hindsight = root / "submodules/daedalus-hindsight"
+            dynamo = root / "submodules/daedalus-dynamo"
+            chart = hindsight / "charts/daedalus-hindsight/values.yaml"
+            layer = dynamo / "values/_shared/engine.yaml"
+            for repo, source in [(hindsight, chart), (dynamo, layer)]:
+                source.parent.mkdir(parents=True)
+                source.write_bytes(b"revision: one\n")
+                subprocess.run(["git", "init", "-q", repo], check=True)
+                subprocess.run(["git", "-C", repo, "add", source.relative_to(repo)], check=True)
+                subprocess.run(["git", "-C", repo, "-c", "user.name=Fixture",
+                                "-c", "user.email=fixture@example.invalid",
+                                "-c", "commit.gpgSign=false", "commit", "-qm", "fixture"], check=True)
+            (dynamo / "values/site-local.yaml").write_text("PRIVATE: must-not-persist\n")
+            (hindsight / ".env").write_text("PRIVATE=must-not-persist\n")
+            layer.write_bytes(b"revision: two\n")
+            code, directory, manifest, calls = self.run_capture(
+                root, [pod("mx-fixture-worker"), pod("unrelated")],
+                namespace="daedalus-dynamo", prefix="mx-fixture-",
+            )
+            self.assertEqual(code, 0)
+            self.assertEqual(manifest["namespace"], "daedalus-dynamo")
+            logged_pods = [cmd[cmd.index("logs") + 1] for cmd in calls if "logs" in cmd]
+            self.assertEqual(logged_pods, ["mx-fixture-worker"] * 2)
+            for repo, source in [(hindsight, chart), (dynamo, layer)]:
+                state = manifest["source"][str(repo.relative_to(root))]
+                head = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True)
+                self.assertEqual(state["head"], head.strip())
+                self.assertEqual(manifest["source_sha256"][str(source.relative_to(root))],
+                                 hashlib.sha256(source.read_bytes()).hexdigest())
+            dynamo_state = manifest["source"][str(dynamo.relative_to(root))]
+            self.assertIn("values/_shared/engine.yaml", dynamo_state["status"])
+            self.assertEqual(set(manifest["source_sha256"]), {str(chart.relative_to(root)),
+                                                             str(layer.relative_to(root))})
+            self.assertNotIn("must-not-persist", (directory / "manifest.json").read_text())
+            empty = dynamo / "uninitialized"
+            empty.mkdir()
+            self.assertEqual(capture.source_state(empty), {"head": None, "status": None})
+
+    def test_empty_capture_scope_is_rejected_before_discovery(self):
+        for option in ("--context", "--namespace", "--pod-prefix"):
+            argv = ["capture", "--context", "fixture-context", option, ""]
+            with self.subTest(option=option), patch.object(sys, "argv", argv), \
+                    patch.object(capture, "command") as run, contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    capture.main()
+                run.assert_not_called()
 
     def test_bounds_and_missing_scope_are_not_passes(self):
         for pods, extra, expected in (

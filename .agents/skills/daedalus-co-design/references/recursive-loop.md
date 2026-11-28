@@ -28,9 +28,8 @@ to improve the system.
 
 ## Secure API key
 
-Source provenance includes all four submodules. The executable proposal space
-remains classifier-only: it does not tune embedding models, rerankers, collection
-generations, ingestion policies or sandbox behavior. For information-layer
+Source provenance includes the parent and all six submodules. The runner
+proposes classifier policy edits. For information-layer
 comparisons, use the [context contract](context-contract.md) and separately pin
 corpus generation, embedding revision and consumer configuration; model-route
 trials alone do not establish retrieval quality.

@@ -16,7 +16,7 @@ This shared skill coordinates consumers and owners; it does not replace that wor
 | Reranking and evidence | `builder/runtime/src/document_reranker.rs`, `domain_retriever.rs`, workflow tool descriptions | `stack/rag-schema.yaml`, `nemotron-retriever/chart/files/nim_compat.py` | Endpoint/response shape, score semantics, top-N, metadata and source citations survive the tool result. |
 | Ingestion and corpus publication | Curated domain search; `builder/runtime/src/document_tools.rs` only where agent uploads share services | `pdf-server/`, `nv-ingest/`, `url-ingest/`, `scripts/render_refresh_contract.py` | Source publication, extraction, chunking, refresh completion and retrieval visibility are distinct. Agent-private upload lifecycle is not automatically context-owned. |
 | Infrastructure MCP | `builder/runtime/src/mcp.rs`, `mcp_http.rs`, server groups/auth in workflow YAML | `k8s-multicluster-mcp/`, `unifi-network-mcp/`, `scripts/check_mcp_contract.py` | Authenticated initialize/list/call, tool schemas, sessions, permissions and error handling agree. Discovery is not authorization for writes. |
-| Durable memory integration | `builder/runtime/src/memory.rs`, `memory_api.rs`, `memory_tools.rs` | Context topology and Hindsight integration targets; implementation lives in external `HINDSIGHT_ROOT` | Preserve user/bank scope and credentials. Context does not own the Hindsight implementation or prove its health. |
+| Durable memory integration | `builder/runtime/src/hindsight.rs`, `memory.rs`, `memory_api.rs`, `memory_tools.rs` | Context topology and Make targets delegate deployment to `HINDSIGHT_ROOT`, which defaults to sibling `daedalus-hindsight` | Check the Agent's authenticated bank scope and the [Hindsight service contract](hindsight-contract.md). |
 
 ## Decisions across the boundary
 
@@ -66,7 +66,7 @@ This shared skill coordinates consumers and owners; it does not replace that wor
 
 - Inspect context `README.md`, `Makefile` and `CONTRIBUTING.md` before selecting
   checks. `make validate-context` covers local contracts/tests and owned charts
-  without credentials or the external Hindsight checkout. `make validate-local`
+  independently of credentials and the sibling Hindsight checkout. `make validate-local`
   adds source/build checks; it is broader and requires additional toolchains.
 - Context regressions live in `scripts/tests/`, `nemotron-retriever/tests/`,
   `url-ingest/tests/`, `nv-ingest/tests/`, `pdf-server/tests/` and MCP Go tests.

@@ -1,0 +1,50 @@
+# Durable memory
+
+The Agent derives an opaque bank from the authenticated user and calls
+Hindsight's REST API directly. The Hindsight submodule maintains the Daedalus
+Helm wrapper, pinned upstream dependencies, image patches, PostgreSQL/vector
+storage and recovery procedures. Context's `HINDSIGHT_ROOT` delegates to this
+sibling checkout. Hindsight also consumes the configured embedding and reranking
+services. [Agent adapter](../../../../submodules/daedalus-agent/builder/runtime/src/hindsight.rs) · [Agent integration contract](../../../../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md) · [Service configuration](../../../../submodules/daedalus-hindsight/charts/daedalus-hindsight/values.yaml)
+
+## Trace a missing or slow memory
+
+1. Check the Agent's effective memory mode and path. Follow the retain
+   submission, its asynchronous operation, and then recall, reflection or page
+   lookup for the same synthetic user. Compare the evidence that actually
+   reached the next Agent turn. Automatic memory injection has a preparation
+   deadline and is skipped for autonomous requests. Queue acceptance alone
+   leaves retention unverified. [Memory retrieval](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs) · [Turn preparation](../../../../submodules/daedalus-agent/builder/runtime/src/preparation.rs)
+2. For model failures inside Hindsight, identify the operation's own model,
+   base URL and transport. Retain, consolidation, reflect, page refresh and
+   vision can use different settings from the Agent and from one another.
+   For a protected text path, verify its configured alias in the selected
+   Switchyard profile, the actual local destination, and the patched
+   text/attachment boundary. If the alias is absent, record the mismatch
+   before sending protected data. Check the effective environment as well as
+   chart defaults. The image's Chat stream adapter activates on the in-cluster
+   Switchyard hostname. [Text and attachment routing](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Stream adapter](../../../../submodules/daedalus-hindsight/docker/switchyard_completion.py) · [Historical Switchyard aliases](../../../../submodules/daedalus-switchyard/docs/local-model-pin.md)
+3. For embedding or reranking changes, match Hindsight's adapter, query and
+   passage roles, model revision and stored vector space to Context's serving
+   contract. Preserve existing banks, database and model-cache claims during
+   comparison. [Context contract](context-contract.md) · [Memory operations](../../../../submodules/daedalus-hindsight/docs/memory-operations.md)
+
+## Verify the change
+
+Use the Agent's [memory API fixture](../../../../submodules/daedalus-agent/builder/migration/memory_api_check.py)
+and Hindsight's [routing tests](../../../../submodules/daedalus-hindsight/tests/local_text_routing_contracts.py)
+for isolated checks. In a disposable store, retain a distinctive fact, wait
+for completion, and recall it through the Agent. Check a second test user
+for isolation. Keep bank identifiers, memory text and credentials out of
+reports. Treat a live retain or reprocessing operation as a data write.
+
+Hindsight's `make validate` checks its deployment contracts. Its `make health`
+checks the API, database and authenticated backend connection. For a live
+memory incident, `make memory-health` reports aggregate failed retention,
+missing vectors and stalled work without recording memory content. For authorized
+deployment, preserve release `hindsight` in namespace `daedalus`, its stable
+Services, existing runtime Secret and retained claims. Use the owner's literal
+`EXPECTED_CONTEXT` guard. Storage recovery can select a new empty database
+when the old claim is inaccessible. Preserve the original claim and verify
+restoration separately.
+[Hindsight operating instructions](../../../../submodules/daedalus-hindsight/AGENTS.md)

@@ -7,7 +7,7 @@ python3 .agents/skills/daedalus-co-design/scripts/capture_runtime.py \
   --context kubernetes-admin@kubernetes --since-minutes 30
 ```
 
-The collector uses namespace `daedalus`, pins context on every cluster call,
+The collector defaults to namespace `daedalus`, pins context on every cluster call,
 discovers relevant pods, and captures bounded current/container-previous logs.
 It records SHAs, source hashes, image IDs, timestamps and capture errors. It never
 switches context, reads Secrets, starts model traffic or changes cluster resources.
@@ -15,13 +15,14 @@ Defaults cover backend, gateway, decision service, autonomous agent and stream
 workers. Repeated `--pod-prefix` arguments replace that scope when needed.
 See `--help` for bounds.
 
-Source provenance includes agent, Switchyard, sandbox and context revisions/dirty state;
-sandbox server, verification launcher/install code, Dockerfile and chart defaults
-are hashed alongside agent/gateway configuration. These are source fingerprints,
-not proof of a deployed rootfs or effective allowlist. Context topology, collection,
-embedding and component-lock contracts, environment policies, schemas and root
-orchestration sources are hashed too. Private `.env` files, corpus contents and
-generated credential material are not source-fingerprint inputs.
+Each manifest records the parent and all six worktrees' revisions and dirty
+states. Source hashes cover Agent/gateway configuration, Sandbox execution
+and verification inputs, and Context topology, schemas and orchestration.
+For Hindsight the collector fingerprints the tracked chart, lock and selected
+integration patches/adapters. For Dynamo it fingerprints tracked recipe YAML
+including inherited layers, the resolver, model chart and gateway renderer.
+Identify the active recipe and image separately. Private `.env` files, memory
+records, model weights and generated manifests stay outside these hashes.
 
 Switchyard fingerprints include both `routes_*.toml` entrypoints and their
 `config/**/*.toml` fragments. An unchanged include-only entrypoint does not mean
@@ -36,10 +37,30 @@ is absent, record the collection blocker and continue local contract work.
 Use `stack/topology.yaml` and actual pod discovery to select relevant storage,
 retriever, ingestion or infrastructure MCP containers. Include the agent consumer
 and use repeated `--pod-prefix` arguments for the selected scope; explicit prefixes
-replace defaults. The repository name is not a pod prefix. Hindsight remains an
-external owner; missing service/log coverage is a gap. Do not collect whole
+replace defaults. The repository name is not a pod prefix. Record missing
+service/log coverage as a gap. Do not collect whole
 corpora, query bodies or memory contents. Distinguish job/generation/collection
 identifiers from MCP sessions and model-call IDs before attempting a join.
+
+For durable memory, start with the Agent's content-free events and the
+Hindsight API workload in `daedalus`. Inspect the tracing configuration before
+selecting API logs. Hindsight can log full prompts and memory text. Use
+aggregate operation outcomes and timings where those traces are enabled.
+[Hindsight contract](hindsight-contract.md)
+
+For a Dynamo-backed target, keep the base capture in `daedalus` and make a
+separate capture in the serving namespace. Identify the deployed release and
+pod names from the configured endpoint first. Set `frontend_pod` and
+`worker_pod` to those names before running the collector.
+
+```bash
+python3 .agents/skills/daedalus-co-design/scripts/capture_runtime.py \
+  --context kubernetes-admin@kubernetes --namespace daedalus-dynamo \
+  --pod-prefix "$frontend_pod" --pod-prefix "$worker_pod" --since-minutes 10
+```
+
+Use overlapping windows and a shared model-call ID if the provider received
+one. A hosted target needs its own provider evidence. [Dynamo contract](dynamo-contract.md)
 
 For execution/linting issues, discover sandbox pod names in namespace `daedalus`
 and include their observed prefix with `--pod-prefix`. Repeat all prefixes needed

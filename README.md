@@ -2,7 +2,7 @@
 
 Daedalus combines a chat application and agent runtime with model routing,
 isolated execution, and information services. Start with the Agent for a working
-chat loop, then add the services your workflow needs. The four submodules are
+chat loop, then add the services your workflow needs. The six submodules are
 independently versioned and each owns its deployment and tests.
 
 The [service integration guide](docs/service-integration.md) follows requests
@@ -14,24 +14,27 @@ across repositories and explains the configuration needed at each connection.
 | Switchyard | Model routing, classification, provider translation and streaming | [README](submodules/daedalus-switchyard/README.md) |
 | Sandbox | Bubblewrap execution and offline verification; separate exploration v2 service | [README](submodules/daedalus-sandbox/README.md) |
 | Context | Curated ingestion, retrieval, embedding/reranking and infrastructure MCP services | [README](submodules/daedalus-context/README.md) |
+| Hindsight | Durable memory API deployment, adapted upstream images and persistent storage | [Agent integration](submodules/daedalus-hindsight/docs/daedalus-agent-integration.md) |
+| Dynamo | Local inference gateway, model recipes and serving runtimes | [Recipe guide](submodules/daedalus-dynamo/docs/model-recipes.md) |
 
 ```mermaid
 flowchart LR
     User --> Agent
     Agent -->|model request and tool continuation| Switchyard
-    Switchyard --> Provider[Answering provider]
+    Switchyard -->|hosted target| Provider[Hosted provider]
+    Switchyard -->|local serving target| Dynamo
     Switchyard --> Classifier[Decision service]
     Agent -->|direct tool calls| Sandbox
     Agent -->|direct retrieval, ingestion, MCP| Context
-    Agent --> Memory[External Hindsight]
+    Agent -->|bank-scoped memory| Hindsight
     Context --> Storage[Milvus and document sources]
 ```
 
 The Agent runs the model/tool loop. After a model proposes a tool call, the Agent
 executes it and includes its result in the next model request. Switchyard routes
 that request and streams the provider's response. Sandbox and Context APIs are
-direct tool dependencies of the Agent. Hindsight supplies durable memory from
-an externally maintained service.
+direct tool dependencies of the Agent. The Agent reads and retains durable
+memory through its Hindsight adapter.
 
 ## Start developing
 
@@ -52,6 +55,8 @@ up GPU retrieval services or a sandbox to develop the chat loop.
 | Model selection, provider settings or protocol translation | [Switchyard configuration](submodules/daedalus-switchyard/README.md#provider-configurations) |
 | Command execution, code checks or durable experiments | [Sandbox architecture](submodules/daedalus-sandbox/ARCHITECTURE.md) |
 | Document ingestion, retrieval or infrastructure MCP tools | [Context development](submodules/daedalus-context/CONTRIBUTING.md) |
+| Durable memory and bank-scoped access | [Hindsight integration](submodules/daedalus-hindsight/docs/daedalus-agent-integration.md) |
+| Local serving, GPU recipes or worker configuration | [Dynamo development](submodules/daedalus-dynamo/README.md) |
 | Connections between services or a complete task flow | [Service integration](docs/service-integration.md) |
 
 Each owner's `AGENTS.md` and contributor guide describe its local checks. Keep
@@ -93,11 +98,14 @@ git pull --ff-only
 git submodule update --init --recursive
 ```
 
-From any application submodule, `make deploy` builds and publishes its selected
-repository-owned images, then upgrades the existing Kubernetes release using
-that checkout's configuration. Configure the repository's local deployment
+From Agent, Switchyard, Sandbox or Context, `make deploy` builds and publishes
+the selected repository-owned images, then upgrades the existing Kubernetes
+release using that checkout's configuration. Configure the local deployment
 settings first. Switchyard requires an explicit provider selection; save
 `ROUTES_FILE` in its private `.env` for repeated plain `make deploy` runs.
+Hindsight's `make deploy` checks storage before reconciling its pinned chart.
+If the database claim is inaccessible, recovery can select a new empty volume.
+Dynamo's `make deploy "$recipe"` takes a selected model values file.
 
 Keep release names, namespaces and storage settings stable when updating an
 installation. Normal deployment does not uninstall releases, delete namespaces

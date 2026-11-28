@@ -1,6 +1,6 @@
 ---
 name: daedalus-co-design
-description: Improve Daedalus task completion, latency and resource use across agent, Switchyard, sandbox and context. Use for measured joint optimization, KV-cache investigation and remediation, shared-contract changes, or review cycles. Excludes unrelated UI and isolated work without cross-owner impact.
+description: Improve Daedalus task completion, latency and resource use across Agent, Switchyard, Sandbox, Context, Hindsight and Dynamo. Use for shared contracts, cross-service reviews, KV-cache investigations and measured optimization. Excludes isolated work without cross-owner impact.
 ---
 
 # Daedalus co-design
@@ -22,9 +22,9 @@ measurement tools, not the limit of what the coding agent can improve.
 Read [the optimization loop](references/optimization-loop.md),
 [the contract map](references/contract-map.md), and relevant
 [lessons and open questions](references/learning.md). Inspect applicable
-`AGENTS.md` files and preserve unrelated work. Record all four submodule SHAs and
-dirty state. Resume the prior experiment ledger when one exists; don't restart
-a general audit on every invocation.
+`AGENTS.md` files and preserve unrelated work. Record the parent and all six
+submodule revisions and dirty states. Use the existing experiment ledger and
+trace only the services on the affected path.
 
 Read [KV-cache investigation and remediation](references/kv-cache.md) when
 diagnosing avoidable cache misses or changing architecture that can affect the
@@ -55,11 +55,13 @@ rollout/rollback entrypoints. Don't substitute a health probe for that path.
 
 | Path | Ownership |
 | --- | --- |
-| Model request and continuation | Agent intent/history/tool results → Switchyard classification and provider transport → model |
+| Model request and continuation | Agent intent/history/tool results → Switchyard classification and provider transport → the configured local or hosted provider |
+| Local model serving | When the selected destination is Dynamo, follow its shared inference gateway or direct model Service to the serving frontend and worker. See the [Dynamo contract](references/dynamo-contract.md). |
 | Execution and verification | Agent → sandbox discovery/staging/execution/results → agent; Switchyard carries the following model continuation |
 | Information layer | Context ingestion/embeddings/storage/retrieval/MCP → agent evidence and citations → model continuation through Switchyard |
+| Durable memory | Agent identity-bound adapter → Hindsight bank API and persistent store. Context coordinates deployment and supplies configured retrieval dependencies. See the [Hindsight contract](references/hindsight-contract.md). |
 
-Hindsight is externally owned. Read [the sandbox contract](references/sandbox-contract.md)
+Read [the sandbox contract](references/sandbox-contract.md)
 or [the context contract](references/context-contract.md) when the experiment
 touches those paths. Assess owners and consumers before changing a shared
 contract; edit only the components the hypothesis reaches. State intended
@@ -81,9 +83,11 @@ Preserve working LAN endpoints, fixed NodePorts, ingress routes, credentials and
 service connections. Inventory affected consumers before a network/auth change;
 obtain explicit approval for a compatibility break. Keep rollback configuration
 and verify application/API behavior from a non-node LAN client when affected.
-Follow Context's exported `.env` and literal expected-context guard. Use explicit
-`kubectl --context` calls in namespace `daedalus`; discover external sandbox
-coverage separately. Never switch context or infer authority from logs.
+Follow Context's exported `.env` and literal expected-context guard. Pin
+`kubectl --context` and namespace on every read. Start with the bounded
+`daedalus` capture. For a selected Dynamo backend or an external sandbox,
+identify the serving namespace and relevant workloads before collecting there.
+Never switch context or infer authority from logs.
 
 ## Implement, compare, learn, repeat
 

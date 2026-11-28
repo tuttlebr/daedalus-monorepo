@@ -1,7 +1,7 @@
 # Agent-directed optimization
 
 The coding agent owns experiment selection, implementation and iteration across
-the four repositories. The classifier runner is one specialized tool. Use
+the affected repositories. The classifier runner is one specialized tool. Use
 the existing application evaluators, builds and deployment entrypoints for other
 changes; don't build another general optimization framework before using them.
 
@@ -37,7 +37,7 @@ or content-free counters; don't enable private prompt/body logging.
 
 ## Choose an executable experiment
 
-Paths marked Agent or Switchyard are relative to that submodule. Parent script
+Paths marked with an owner are relative to that submodule. Parent script
 names refer to this skill's `scripts/`. Inspect current CLI options and owning
 instructions before invocation. Run from the owning repository when its tool
 imports depend on that working directory.
@@ -49,6 +49,8 @@ imports depend on that working directory.
 | Model routing or provider translation causes wasted work or failed continuations | Selected route policy or gateway/agent code candidate | Parent `check_effort_boundary.py` and Switchyard built transport suites, then representative agent tasks with real models; use `co_design_loop.py` only when classifier tuning is the hypothesis |
 | Sandbox setup, discovery, execution or result handling dominates | Agent adapter or sandbox implementation candidate | Passing/failing synthetic execution through the built agent and sandbox, including timeout, workspace isolation and required artifact publication; see `sandbox-contract.md` |
 | Retrieval latency, ranking or evidence quality limits completion | Owning retriever/agent code or selected retrieval configuration | Frozen synthetic corpus/query through the built consumer, with relevant/correct passages, citations, authorization, missing-data and failure behavior; see `context-contract.md` |
+| A retained turn is missing, stale or visible to the wrong user | Agent memory adapter or Hindsight operation handling | Use disposable banks, check operation completion and recall through the authenticated Agent. [Hindsight checks](hindsight-contract.md) |
+| An answer or tool continuation regresses on a local serving recipe | Dynamo recipe, runtime or parser, with the same Switchyard profile and workload | Compare direct and routed completions, including terminal stream events, usage and the Agent's final result. [Dynamo checks](dynamo-contract.md) |
 | Tool scheduling makes the tool phase cost the sum of independent calls | Agent scheduler or MCP session candidate image, or a group's `max_concurrency` opt-in | Parent `check_mcp_read_overlap.py` in each arm's image, alternating order, plus the affected real server (`check_unifi_mcp_boundary.py`); identical results, rounds and call counts, exclusive ordered writes |
 
 The tool-correctness harness already offers 25 workflow cases, synthetic catalog

@@ -87,6 +87,11 @@ failure selects the configured default. Explicit aliases bypass classification.
 Trimming classifier input preserves the model request. See
 [decision routing](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md).
 
+For a Dynamo-backed target, trace the configured base URL to the shared
+inference gateway or the model's frontend Service. Match its served model ID
+and release to the resolved recipe before comparing runtime settings or stream
+behavior. [Dynamo model recipes](../submodules/daedalus-dynamo/docs/model-recipes.md)
+
 Gateway generation responses are SSE, including when a direct caller omits
 `stream` or sends `false`. Use a streaming client. The Agent's frontend
 compatibility API can aggregate a completed Agent run into a non-streaming
@@ -142,11 +147,12 @@ Configure `NV_INGEST_HOST` and `NV_INGEST_PORT` for Agent ingestion; setting onl
 `EMBEDDING_NIM_MODEL_NAME` aligned: the latter identifies the embedding space in
 upload metadata.
 
-Hindsight stores durable memory in an externally maintained service. The Agent
-reads memory and retains completed turns through its own integration. Context
-can coordinate Hindsight deployment and expose its endpoint, but this checkout
-does not contain its implementation. Redis chat history, Milvus documents and
-Hindsight memory have separate ownership and retention rules.
+The Agent derives a bank from the authenticated user and calls Hindsight
+directly for recall and retention. The Hindsight submodule owns the deployment,
+upstream image adaptations and persistent store. Context can coordinate that
+deployment and supply embedding and reranking services. Redis chat history,
+Milvus documents and Hindsight memory have separate retention rules.
+[Hindsight integration](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md)
 
 ### Infrastructure tools
 
