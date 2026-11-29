@@ -92,9 +92,9 @@ images is distinct from building repository-owned code.
 
 Test the public Make entrypoint with synthetic command peers, including settings
 precedence, build/push failures, image freshness and absence of teardown commands.
-A passing mock orchestration test does not prove a successful live rollout or
-storage recovery. Inspect each owner's deployment instructions before invocation;
-source-change authorization alone is not an instruction to execute deployment.
+For an authorized deployment or storage recovery, use the owning repository's
+rollout checks against the cluster. A request to edit source alone does not
+authorize deployment.
 
 ## Validation entry points
 

@@ -1,8 +1,6 @@
 # Daedalus on Kubernetes
 
-Verified November 29, 2026 on the reference cluster. The chat runtime owns tool calls and conversation state transitions. Switchyard owns model routing. All four configured generation tiers currently point directly to the local Dynamo frontend.
-
-The diagrams show deployment wiring and service roles. Edge labels describe the operation or configuration. Dashed arrows highlight optional connections or bindings that still need verification. Each view identifies the deployment evidence and source contracts behind its arrows.
+On the reference cluster, the Rust Agent runs tools and sends their results back to the model through Switchyard. All four generation tiers use the same local Dynamo frontend.
 
 ## System overview
 
@@ -19,17 +17,17 @@ flowchart TD
         agent -->|request or continuation with tool results| router["Switchyard"]
         agent -->|loopback| python["Python leaf tools"]
     end
-    router -->|configured generation target| model["Dynamo frontend and vLLM · daedalus-dynamo"]
+    router -->|generation requests| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -.->|registered execution tool| sandbox["Bubblewrap sandbox · llm-sandbox"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
     explore -->|runtime| shell["OpenShell gateway"]
-    agent -->|observed OTLP span export| traces["Phoenix · phoenix"]
+    agent -->|export OTLP spans| traces["Phoenix · phoenix"]
 ```
 
-The stream worker persists output and the frontend delivers it over WebSocket. Tool results re-enter the model conversation through Switchyard. Synchronous execution uses a pod-local workspace. The mounted workflow registers the Bubblewrap tool, but its effective endpoint remains unverified. Durable exploration binds to the OpenShell gateway and stores job metadata in PostgreSQL.
+The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](../submodules/daedalus-agent/docs/architecture.md)
 
-**Evidence.** The application and sandbox Deployments had ready replicas. The exploration admission service and Agent Sandbox controller were also present. A bounded Agent log sample contained completed tool calls, model calls and runs. The request and tool semantics come from the [Agent architecture](../submodules/daedalus-agent/docs/architecture.md) and [exploration architecture](../submodules/daedalus-sandbox/docs/exploration-architecture.md).
+The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](../submodules/daedalus-sandbox/docs/exploration-architecture.md)
 
 ## Model routing, weights and GPU execution
 
@@ -50,17 +48,15 @@ flowchart TD
     end
 ```
 
-The model Gateway is a second entry point. Its catalog and model HTTPRoutes both resolve. The deployed Switchyard configuration selects the frontend Service directly for max, high, low and instant. Its classifier points to the separately deployed Decision API.
+Switchyard sends automatic classification requests to the Decision API on one GB10 GPU. Its max, high, low and instant targets use the Dynamo frontend Service directly. Other clients can use the inference Gateway, which routes catalog requests to the model catalog and model requests to the same frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
-The Dynamo operator manages the serving graph. This graph uses Kubernetes discovery, a TCP request plane and ZeroMQ events. Its worker uses the default Kubernetes scheduler. KAI Scheduler, Grove and LeaderWorkerSet controllers are also deployed. The heterogeneous cluster advertises L40S, A30 and GB10 devices and both amd64 and arm64 nodes.
+The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. The Dynamo operator manages this deployment. The vLLM worker uses the default Kubernetes scheduler. KAI Scheduler, Grove and LeaderWorkerSet are also installed. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs.
 
-**Acceleration evidence.** The running vLLM pod has two L40S GPUs allocated, and the classifier pod has one GB10. Worker telemetry recorded GPU KV-cache use and prefix-cache hits. The worker image matches the L40S TP2 recipe, whose build documents SM89 shared-loop attention and a BF16 KV cache. The sampled telemetry does not identify which attention kernel executed. Recheck the pod allocation, image, recipe and worker telemetry together when the runtime changes.
-
-**Recheck.** Compare the client selected by each target in the Switchyard-mounted route configuration to Service identity locally. Follow Gateway and HTTPRoute status, DynamoGraphDeployment ownership and the worker pod template. In the Dynamo checkout, inspect `values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml` and `runtime/inkling-2-mini/README.md`. Keep resolved endpoint values private. [Dynamo integration contract](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached prompt prefixes. Its L40S build includes SM89 shared-loop attention and a BF16 KV cache. [L40S TP2 recipe](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) · [Runtime and attention kernels](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md)
 
 ## How documents and memories reach the Agent
 
-Per-collection refresh workers build the curated index. The Rust Agent queries it directly and uses Hindsight for identity-scoped memory.
+The Agent uses Milvus for curated documents and Hindsight for user-scoped memory.
 
 ```mermaid
 flowchart TD
@@ -82,11 +78,9 @@ flowchart TD
     agent -->|registered tools| mcp["MCP services · Kubernetes, UniFi, Hue and ESPN"]
 ```
 
-The monitor reads the refresh manifests through a read-only mount. Individual Jobs submit documents to NV-Ingest for extraction, call the embedder and update Milvus. Query execution can continue between refreshes. The Agent has Hindsight memory enabled and supplies recalled evidence to the answering model through Switchyard.
+Each refresh Job sends documents to NV-Ingest for extraction, embeds the chunks and writes them to Milvus. The monitor mounts the refresh manifests read-only to report progress. Queries can use the index between refreshes. NV-Ingest has its own Redis, OpenTelemetry collector and Zipkin service. [Refresh jobs and monitor](../submodules/daedalus-context/url-ingest/README.md) · [Context topology](../submodules/daedalus-context/stack/topology.yaml)
 
-**Coverage.** The application namespace contained per-collection CronJobs, the monitor Deployment and the data-service workloads, including NV-Ingest Redis, an OpenTelemetry collector and Zipkin. The Job template selects the refresh worker. The monitor chart mounts its state read-only. [Refresh worker and monitor](../submodules/daedalus-context/url-ingest/README.md)
-
-The mounted Agent workflow registers the listed MCP tool groups. The backend binds directly to the Milvus and Hindsight API Services. Hindsight's Nemotron embedding and LiteLLM reranking adapters each point to the corresponding Service and port. These checks establish the caller bindings. Context-internal mounts and adapter traffic remain unverified. This checkout lacks the environment file required for Context-specific cluster reads. [Context topology](../submodules/daedalus-context/stack/topology.yaml) · [Context architecture](../submodules/daedalus-context/README.md) · [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md)
+Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](../submodules/daedalus-context/README.md)
 
 ## Where files and chat state persist
 
@@ -100,24 +94,24 @@ flowchart LR
     redis["Redis · sessions, history and queue"] -->|data mount| disk[("Node-local persistent volume")]
 ```
 
-Exploration snapshots, Milvus data and Agent-owned files use the same MinIO Service. They have separate application ownership. The stream worker passes file references. The frontend writes object bytes and records published artifact metadata in Redis.
-
-**Recheck.** Compare the exploration snapshot endpoint and the frontend/backend document-object endpoints to Service identities in memory. Follow the Redis pod template's data mount through its bound PVC to the local PV. These checks establish configured destinations without opening an object, bucket listing or chat record. [Agent storage contract](../submodules/daedalus-agent/helm/daedalus/README.md) · [Artifact publication](../submodules/daedalus-agent/frontend/server/sandboxArtifactStore.ts)
+Exploration snapshots, Milvus data and Agent-owned files share one MinIO Service. The frontend writes uploads and published artifacts to object storage. Redis holds published artifact metadata. The stream worker passes file references. Redis chat state lives on a node-local volume. [Agent storage](../submodules/daedalus-agent/helm/daedalus/README.md) · [Artifact publication](../submodules/daedalus-agent/frontend/server/sandboxArtifactStore.ts)
 
 ## Network visibility, traces and metrics
 
 ```mermaid
 flowchart TD
     net["Cilium agents, Envoy and network policies"] -->|flow visibility enabled| hubble["Hubble relay and UI"]
-    agent["Rust agent runtime"] -->|OTLP spans received| phoenix["Arize Phoenix"]
+    agent["Rust agent runtime"] -->|OTLP spans| phoenix["Arize Phoenix"]
     phoenix --> traces[("PostgreSQL · node-local volume")]
-    prom["Prometheus"] -->|observed scrapes| targets["Application, inference gateway, Phoenix and Cilium/Hubble"]
-    prom -->|observed GPU metrics scrape| dcgm["NVIDIA DCGM Exporter"]
+    prom["Prometheus"] -->|scrape metrics| targets["Application, inference gateway, Phoenix and Cilium/Hubble"]
+    prom -->|scrape GPU metrics| dcgm["NVIDIA DCGM Exporter"]
     operator["Prometheus Operator"] -->|reconciles| prom
-    prom -->|configured alert destination| alerts["Alertmanager"]
+    prom -->|send alerts| alerts["Alertmanager"]
     prom -->|read probe results| probe["Blackbox Exporter · HTTP and TCP checks"]
 ```
 
-Cilium replaces kube-proxy, uses VXLAN tunnel routing and has L7 proxying enabled. Its XDP load-balancer acceleration is disabled. Daedalus policies select workloads for DNS visibility. Hubble recorded new flows during the sample. The Blackbox Exporter checks the Agent, frontend and sandbox over HTTP and the inference gateway over TCP. Grafana and node exporter are also deployed. NVIDIA GPU Operator components provide device discovery, the device plugin, Container Toolkit and DCGM Exporter.
+Cilium replaces kube-proxy and routes traffic through VXLAN tunnels with L7 proxying enabled. XDP load-balancer acceleration is disabled. To inspect DNS traffic for a Daedalus workload, use Hubble and check which DNS visibility policy selects its pods. [DNS visibility policy](../submodules/daedalus-agent/helm/daedalus/templates/cilium-dns-visibility.yaml)
 
-**Evidence.** A bounded Phoenix access-log sample contained successful trace submissions from peers matching the current Rust Agent pods. Recheck by joining peers to the Deployment's selected pods locally and retaining only aggregate counts. A Prometheus instant query found every sampled target up across 15 relevant job groups, including Phoenix, Hubble and DCGM. Compare the sum and count of `up` by job to repeat the check. Blackbox `probe_success` is a separate measure of endpoint availability. Phoenix PostgreSQL mounts a node-local volume even though an additional NFS claim is bound. [Agent OTLP exporter](../submodules/daedalus-agent/builder/runtime/src/telemetry.rs) · [Agent DNS visibility policy](../submodules/daedalus-agent/helm/daedalus/templates/cilium-dns-visibility.yaml)
+The Rust Agent exports spans to Phoenix over OTLP. Phoenix stores traces in PostgreSQL on a node-local volume. [Agent trace exporter](../submodules/daedalus-agent/builder/runtime/src/telemetry.rs)
+
+Prometheus collects application and network metrics, host metrics from node exporter and GPU metrics from DCGM Exporter. NVIDIA GPU Operator manages DCGM Exporter, device discovery, the device plugin and Container Toolkit. Grafana provides dashboards and Alertmanager handles alerts. For endpoint availability, use Blackbox Exporter's `probe_success`. The Agent, frontend and sandbox have HTTP probes, and the inference gateway has a TCP probe.

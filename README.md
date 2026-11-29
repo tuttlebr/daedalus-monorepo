@@ -32,7 +32,7 @@ flowchart LR
 
 When a model requests a tool, the Agent checks the call, executes it and sends
 the result in the next model request. Switchyard streams the selected provider's
-reply. The Agent calls Sandbox, Context and Hindsight directly.
+reply.
 
 ## Start developing
 
@@ -82,10 +82,7 @@ Files stay on the serving pod until they expire or the pod is replaced. To give 
 user a download link, the Agent collects the file and publishes it through the
 frontend. Exploration v2 uses signed grants, durable jobs and file snapshots.
 
-The [service integration guide](docs/service-integration.md) explains these
-connections with configuration mappings and request flows. For measured changes
-across owners, the [co-design workflow](.agents/skills/daedalus-co-design/SKILL.md)
-provides focused checks and experiment guidance.
+For the settings at each end of a connection, see the [service integration guide](docs/service-integration.md).
 
 ## Deploy the current checkout
 
@@ -119,16 +116,15 @@ and the cluster; run local tests instead when only reviewing source changes.
 
 Run local checks in each changed repository, then exercise the connection your
 change affects. For example, a sandbox adapter change needs a staged-file request
-and a returned result through the Agent; a retrieval change needs a known query
+and a returned result through the Agent. A retrieval change needs a known query
 and the expected source passage. See the integration guide's
 [development checks](docs/service-integration.md#develop-and-check-a-change).
 
-The co-design workflow captures bounded read-only runtime evidence and stores
-raw logs and run reports under ignored `.artifacts/daedalus-co-design/`.
-Context cluster access additionally requires its local environment/context guard.
-Missing access, empty logs and unavailable built-image checks remain explicit
-gaps. Live policy tuning requires an explicitly selected route and matched
-quality/latency evaluation; ordinary reviews use local fixtures.
+Use local fixtures for code review. To tune routing on the cluster, select a
+route explicitly and compare quality and latency on the same tasks. The
+[co-design workflow](.agents/skills/daedalus-co-design/SKILL.md) stores raw
+logs and run reports in the ignored `.artifacts/daedalus-co-design/` directory.
+Follow Context's environment guard before accessing its cluster resources.
 
 Keep changes and commits in their owning repositories. Preserve unrelated work;
 advance parent gitlinks only to intended, available commits when requested.

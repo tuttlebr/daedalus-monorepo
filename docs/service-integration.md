@@ -41,8 +41,7 @@ Stream workers consume backend SSE, persist output and notify the browser over
 WebSocket. The frontend's optional OpenAI/Anthropic compatibility API enters this
 same queue and executes Agent tools when using the `daedalus` application alias.
 Its optional `daedalus-model` alias forwards inference without the Agent loop.
-Calling Switchyard's `/v1` API directly only calls models: the calling application
-must execute any returned tool calls.
+Direct clients of Switchyard's `/v1` API must execute any tool calls the model returns.
 See the [Agent request path](../submodules/daedalus-agent/docs/architecture.md#request-path)
 and [compatibility API](../submodules/daedalus-agent/docs/compatibility-api.md).
 
@@ -161,8 +160,7 @@ The Agent connects directly to Kubernetes and UniFi MCP servers using their
 configured endpoint and bearer token. Workflow exposure filters and approval
 policies control which tools the Agent can call; server permissions still apply.
 Large tool groups can advertise a `__connect` entrypoint and expose their full
-authorized schemas after discovery. A successful MCP connection establishes
-protocol access, not successful completion of a particular operation.
+authorized schemas after discovery.
 
 Check a mutation's returned result and relevant resource state before retrying.
 The Agent distinguishes tool errors, JSON-RPC errors and uncertain transport
@@ -194,11 +192,11 @@ accepted files, not process memory; ambiguous started runs become lost after
 cleanup rather than being replayed. There is no automatic fallback between v1
 and v2. See [Sandbox architecture](../submodules/daedalus-sandbox/ARCHITECTURE.md).
 
-For either API, collecting a file is only the first half of delivery. The Agent
-checks the returned bytes and calls the frontend's authenticated artifact
-publisher, which stores the file and returns a download link. Configure
+For either API, the Agent checks the returned bytes and calls the frontend's
+authenticated artifact publisher. The publisher stores the file and returns a
+download link. Configure
 `DAEDALUS_ARTIFACT_PUBLISH_URL`, the internal credential and Agent object storage
-alongside the sandbox connection. A sandbox path alone is not a browser URL.
+alongside the sandbox connection.
 
 ## Develop and check a change
 
@@ -218,8 +216,7 @@ For a model transport change, exercise the built Agent through the built gateway
 with a synthetic provider, including a tool continuation and a terminal error.
 For retrieval, use a known query and expected source passage through the Agent's
 tool. For sandbox work, stage a small program, check its result, then publish and
-download a generated artifact. These checks answer different questions from
-service readiness or a provider-only probe.
+download a generated artifact.
 
 Use `x-request-id` and Agent model-call logs to trace a model attempt. A gateway
 retry may reuse that ID, while another Agent attempt receives a new one. Keep
@@ -241,10 +238,9 @@ Use the last successful step to narrow a problem before changing configuration:
 | Sandbox execution succeeds but the file cannot be downloaded | Collection completeness, frontend publication response and authenticated download |
 | An MCP mutation loses its connection | Inspect the resource state before deciding whether another mutation is needed |
 
-Readiness, workload logs and returned tool results each show a different step.
-For example, `/health` on Switchyard does not call the classifier or answering
-provider, and static sandbox capabilities do not run a program. Once the failing
-step is repaired, repeat the original task through its consumer.
+`/health` on Switchyard does not call the classifier or answering
+provider. To check sandbox execution, run a command through the Agent. After a
+repair, repeat the task that failed.
 
 ## Deploy a connected stack
 
