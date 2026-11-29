@@ -6,6 +6,10 @@ platform dependency or compute configuration, refresh the affected part of
 [the cluster map](docs/cluster-architecture.md) in the same task. Keep proposed
 and source-only changes distinct from the verified deployment.
 
+Use [Humanizer](submodules/daedalus-agent/skills/humanizer/SKILL.md) for
+developer prose. Explain behavior, ownership and operating decisions. Keep
+one-off health checks and validation transcripts in the run report or PR.
+
 `submodules/daedalus-agent` and `submodules/daedalus-switchyard` form one model
 request path. For a local model, the selected provider endpoint may belong to
 `submodules/daedalus-dynamo`, which owns the serving recipes, inference gateway

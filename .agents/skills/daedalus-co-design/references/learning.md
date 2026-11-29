@@ -5,9 +5,8 @@ Keep current reusable knowledge, not a run transcript. Follow
 
 ## L011: the context stack exposes several consumer contracts, not one context API
 
-- **Status:** verified source ownership and consumer configuration during initial
-  skill onboarding; runtime was not verified. L012 adds the subsequent
-  cross-consumer regression and fixes a generated-ingestion-settings omission.
+- **Status:** source and consumer configuration. L012 covers missing ingestion
+  settings and the regression test across consumers.
 - **Evidence:** context `ef90bcd2ec28ef12673bb887f200f0ed9724b823` and agent
   `1764e085c116e8cd618c1e6989416cad65d2a80c`. Context topology separates storage,
   embedding/reranking, ingestion and infrastructure MCP services. At this
@@ -42,9 +41,8 @@ Keep current reusable knowledge, not a run transcript. Follow
 - **Action:** resolve effective mappings and selected routes before declaring a
   live defect; reconcile profile choices, skill promotion, UI/protocol values and
   gateway aliases when migrating to the current user-approved contract.
-- **Limit:** source inspection only; no failing production request or corrected
-  joint-path test demonstrated during skill creation. Subsequent removal is
-  covered by L005; historical evidence above is not a current source default.
+- **Limit:** the mismatch applied to source defaults. Environment overrides
+  could mask it in production. L005 covers removal of the legacy default.
 - **Recheck:** mapping, environment defaults or route inventory changes.
 
 On November 28, 2026, Hindsight chart `c9184a92` configured `daedalus/local`
@@ -345,9 +343,9 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
 - **Action:** distinguish static discovery, dependency readiness, job completion
   and runtime cleanup. Preserve v1's no-blind-replay execution contract while
   retaining v2 same-key/same-arguments retries for ledger-backed mutations.
-- **Limit:** no measured production latency gain, real OpenShell/Bubblewrap
-  execution or built agent-to-service path in this run. The fix removes a
-  lock/storage dependency, not a demonstrated end-to-end performance bottleneck.
+- **Limit:** removing the lock decouples capability discovery from storage.
+  Its effect on end-to-end latency still requires a test through the built
+  Agent and an OpenShell or Bubblewrap runtime.
 - **Recheck:** advertised capabilities become storage-dependent, grants/schema,
   mutation locking, idempotency ledger or controller recovery changes.
 
@@ -366,8 +364,8 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   against each upstream format: a same-format pass says nothing about a
   translated request (L018).
 - **Limit:** synthetic provider acceptance does not prove real-provider support,
-  full agent-to-native-Responses continuation, quality, latency or cost. Retained
-  binary/source provenance was not rebuilt independently during this review.
+  full agent-to-native-Responses continuation, quality, latency or cost. The
+  retained binary has no independent source-to-build verification.
 - **Recheck:** provider adapter, merge/stream encoding, pinned gateway build,
   public aliases or route payload defaults change.
 
@@ -440,14 +438,14 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   generated values against `rag-schema.yaml`; `contextctl` emits
   `EMBEDDING_NIM_MODEL_NAME` and both generated files pass `--check`; agent RSS
   tests cover fail-open discovery and fail-closed single-article mode
-  (pre-existing test-order leak in that file: the full-file run fails after the
-  first harness test in this environment, baseline included); url-ingest tests
-  cover `refresh_owned` (48 pass).
+  individually. At that revision, running the RSS tests together exposed a
+  pre-existing test-order dependency after the first harness test. URL-ingest
+  tests cover `refresh_owned`.
 - **Action:** compare operator templates with the generator, not only the
   generated files; apply the fail-open contract to every reranker consumer;
   scope destructive data migrations to owned collections.
-- **Limit:** no live embedding, retrieval or promotion run; the Rust default
-  for the metadata label is unchanged because no Rust toolchain was available.
+- **Limit:** no live embedding, retrieval or promotion run; the Rust
+  default for the metadata label still named the old model at this revision.
 - **Recheck:** served model IDs, generator keys, reranker consumers or shared
   Milvus database ownership change.
 
@@ -841,9 +839,8 @@ the Agent uses to answer health questions. [Summary implementation](../../../../
   ordered siblings, but an exclusive MCP call locked only session zero. A read
   in another run could use another session during that call, or an exclusive
   call could start when session zero freed while another read remained active.
-  Built baseline fixtures reproduced inconsistent snapshots in both directions.
-  The fresh bounded runtime capture contained no agent tasks; this does not
-  establish that a production request encountered the race.
+  Baseline fixtures reproduced inconsistent snapshots in both directions.
+  Production incidence is unknown.
 - **Change:** the agent's MCP dispatcher uses one fair semaphore per user and
   group within a process. A policy-marked read takes one permit; other calls
   take all permits. Admission precedes session acquisition, stays outside initial
@@ -903,8 +900,7 @@ the Agent uses to answer health questions. [Summary implementation](../../../../
   runtime work; total CPU corroborates the causal paired change. Source include
   counts are 2–49 except unbounded Hue; 256/512 are stress cases, not a live
   inventory. Real catalog shapes, model behavior, production latency and billing
-  remain unmeasured. No context-size or token saving is claimed. Runtime capture
-  contained no agent tasks; it does not establish live impact.
+  remain unmeasured. The benchmark measured runtime work only.
 - **Recheck:** exposure/description policy, schema shape, tool selection,
   connect/discovery, input/output validation or reconnect behavior changes.
 
