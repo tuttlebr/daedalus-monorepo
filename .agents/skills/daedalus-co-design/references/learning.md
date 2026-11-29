@@ -1171,6 +1171,21 @@ content, compare each effective role with the gateway's mounted configuration
 and check its destination and fallback. Repeat after a role override or route
 change. [Hindsight role settings](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Route composition](../../../../submodules/daedalus-switchyard/README.md#composing-configurations)
 
+## L046 — Inspect the passage the Agent sends from a ranked memory page
+
+A successful Hindsight page fetch can still leave the answer outside the
+model request. In a disposable notebook, the Agent retrieved the page that
+contained a benchmark and a printer acceptance rule. Both fell beyond its
+1,800-character excerpt. Selecting the matching Markdown section put the
+measurement, its power limit, and the printer rule into their respective first
+model calls. The named-project control still received its own instructions.
+
+Check the first provider request with synthetic markers for both the applicable
+passage and an unrelated one. Include a short page that mixes a general
+preference and a project-specific condition. Section selection leaves that page
+intact, and the model can still attach the preference to the wrong project.
+[Agent memory preparation](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
