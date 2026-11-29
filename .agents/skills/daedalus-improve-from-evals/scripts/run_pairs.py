@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Inspect question/output CSVs or collect independent answers from the Daedalus app."""
+
+import argparse
+import csv
+import hashlib
+import http.client
+import io
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+# Use the same credential handling and bounded, redirect-free HTTP transport as
+# the other repo-local evaluation tools. Keep imports from dirtying either skill.
+sys.dont_write_bytecode = True
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / "daedalus-co-design/scripts")
+)
+from co_design_loop import endpoint, secret, wire  # noqa: E402
+
+
+def load_pairs(path):
+    data = sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
+    reader = csv.DictReader(
+        io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True
+    )
+    fields = reader.fieldnames or []
+    if len(fields) != len(set(fields)) or not {"question", "output"}.issubset(fields):
+        raise ValueError(
+            "CSV needs distinct column names including question and output"
+        )
+    pairs = []
+    for case, row in enumerate(reader, 1):
+        if None in row or None in row.values():
+            raise ValueError(f"case {case} has the wrong number of fields")
+        if not row["question"].strip() or not row["output"].strip():
+            raise ValueError(f"case {case} needs a nonempty question and output")
+        pairs.append((row["question"], row["output"]))
+    if not pairs:
+        raise ValueError("CSV has no cases")
+    return pairs, hashlib.sha256(data).hexdigest()
+
+
+def select_cases(selection, count):
+    if selection == "all":
+        return range(1, count + 1)
+    cases = {}
+    for part in selection.split(","):
+        first, separator, last = part.strip().partition("-")
+        if not first.isdecimal() or (separator and not last.isdecimal()):
+            raise ValueError("use case numbers, inclusive ranges, or all")
+        start, end = int(first), int(last or first)
+        if not 1 <= start <= end <= count:
+            raise ValueError(f"case range must be within 1-{count}")
+        cases.update(dict.fromkeys(range(start, end + 1)))
+    return list(cases)
+
+
+def collect_answer(url, key, question, timeout):
+    body = {
+        "model": "daedalus",
+        "messages": [{"role": "user", "content": question}],
+        "stream": False,
+    }
+    try:
+        status, headers, raw = wire(
+            url, body, {"Authorization": "Bearer " + key}, timeout
+        )
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        return {"error": type(exc).__name__}
+    headers = {k.lower(): v for k, v in headers.items()}
+    result = {"http_status": status, "run_id": headers.get("x-daedalus-run-id")}
+    if status != 200:
+        return {**result, "error": "application_http_error"}
+    if not result["run_id"]:
+        return {**result, "error": "missing_agent_run_id"}
+    try:
+        choice = json.loads(raw)["choices"][0]
+        answer = choice["message"]["content"]
+        finish = choice["finish_reason"]
+        if not isinstance(answer, str) or not answer.strip() or finish != "stop":
+            return {**result, "error": "incomplete_answer"}
+    except (ValueError, KeyError, IndexError, TypeError):
+        return {**result, "error": "invalid_chat_completion"}
+    return {**result, "answer": answer}
+
+
+def collect(args, pairs, digest):
+    base = args.app_url.rstrip("/")
+    if not endpoint(base).path.endswith("/v1"):
+        raise ValueError("--app-url must be the application base URL ending in /v1")
+    if args.timeout <= 0:
+        raise ValueError("--timeout must be positive")
+    cases = select_cases(args.cases, len(pairs))
+    key = secret(args.api_key_file)
+    args.results.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Exclusive create keeps an earlier baseline intact, even on concurrent runs.
+    fd = os.open(args.results, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as report:
+        for case in cases:
+            question, expected = pairs[case - 1]
+            started = time.monotonic()
+            result = collect_answer(
+                base + "/chat/completions", key, question, args.timeout
+            )
+            record = {
+                "dataset_sha256": digest,
+                "case": case,
+                "question": question,
+                "expected": expected,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+                **result,
+            }
+            if "answer" in result:
+                record["exact_match"] = result["answer"] == expected
+            report.write(json.dumps(record, ensure_ascii=False) + "\n")
+            report.flush()
+            if "error" in record:
+                print(
+                    f"Stopped at case {case}: {record['error']}. See the private results file.",
+                    file=sys.stderr,
+                )
+                return 1
+    print(f"Collected {len(cases)} answers for grading.")
+    return 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    inspect = commands.add_parser(
+        "inspect", help="validate and fingerprint CSV without network access"
+    )
+    inspect.add_argument("csv", type=Path)
+    run = commands.add_parser("run", help="collect answers to the selected questions")
+    run.add_argument("csv", type=Path)
+    run.add_argument(
+        "--expect-sha256", help="require this frozen CSV digest before submitting cases"
+    )
+    run.add_argument(
+        "--cases", required=True, help="1-based record numbers, e.g. 1,4-6 or all"
+    )
+    run.add_argument("--app-url", required=True)
+    run.add_argument("--api-key-file", required=True, type=Path)
+    run.add_argument(
+        "--results", required=True, type=Path, help="new private JSONL file"
+    )
+    run.add_argument("--timeout", type=int, default=180, help="per request, in seconds")
+    args = parser.parse_args()
+    try:
+        pairs, digest = load_pairs(args.csv)
+        if args.command == "inspect":
+            print(f"{len(pairs)} cases, SHA-256 {digest}")
+            return 0
+        if args.expect_sha256 is not None and args.expect_sha256.lower() != digest:
+            raise ValueError(f"CSV SHA-256 differs from the saved run (got {digest})")
+        return collect(args, pairs, digest)
+    except (OSError, ValueError, csv.Error) as exc:
+        parser.exit(2, f"{parser.prog}: {exc}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

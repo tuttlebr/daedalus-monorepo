@@ -3,3 +3,4 @@
 .DS_Store
 # Per-developer Claude Code permissions; the skills symlink stays tracked.
 .claude/settings.local.json
+daedalus-agent-eval.csv
