@@ -10,6 +10,12 @@ Use [Humanizer](submodules/daedalus-agent/skills/humanizer/SKILL.md) for
 developer prose. Explain behavior, ownership and operating decisions. Keep
 one-off health checks and validation transcripts in the run report or PR.
 
+Use [daedalus-improve-from-evals](.agents/skills/daedalus-improve-from-evals/SKILL.md)
+when a user supplies questions and expected outputs to improve the agent or
+asks to rerun a saved evaluation against a new deployment.
+Reproduce the failures through the application and follow the evidence into
+the submodules that own the behavior.
+
 `submodules/daedalus-agent` and `submodules/daedalus-switchyard` form one model
 request path. For a local model, the selected provider endpoint may belong to
 `submodules/daedalus-dynamo`, which owns the serving recipes, inference gateway
