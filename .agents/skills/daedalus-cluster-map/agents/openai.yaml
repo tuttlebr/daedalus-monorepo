@@ -1,0 +1,3 @@
+interface:
+  display_name: "Daedalus Cluster Map"
+  short_description: "Refresh the deployed Daedalus architecture diagram"
