@@ -721,6 +721,16 @@ the Agent uses to answer health questions. [Summary implementation](../../../../
   provider argument encoding, or renderer validation changes. Do not enable
   private body logging to diagnose a recurrence.
 
+On November 29, two daily briefings failed before the renderer received a call.
+The final Agent model-call IDs matched Dynamo warnings about incomplete function
+arguments. The previous and current backend images both failed on the same
+malformed Responses turn. When a briefing fails after research, join those IDs
+and check whether the renderer actually ran. Replay the rejected turn against
+both images with synthetic evidence. Verify that a correction can deliver
+validated HTML and that a second malformed reply can still produce a sourced
+text briefing without repeating a completed read.
+[Agent briefing recovery](../../../../submodules/daedalus-agent/docs/tool-correctness.md)
+
 ## L029: route composition and provider transport reach the optimization tools
 
 - **Status:** verified parent-tool defect and repair; production policy unchanged.
