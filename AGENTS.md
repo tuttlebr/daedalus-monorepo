@@ -1,5 +1,11 @@
 # Daedalus monorepo
 
+Use [daedalus-cluster-map](.agents/skills/daedalus-cluster-map/SKILL.md) for
+deployed architecture questions. When work changes a deployed service path,
+platform dependency or compute configuration, refresh the affected part of
+[the cluster map](docs/cluster-architecture.md) in the same task. Keep proposed
+and source-only changes distinct from the verified deployment.
+
 `submodules/daedalus-agent` and `submodules/daedalus-switchyard` form one model
 request path. For a local model, the selected provider endpoint may belong to
 `submodules/daedalus-dynamo`, which owns the serving recipes, inference gateway

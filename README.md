@@ -5,6 +5,9 @@ routing, Dynamo to serve a local model, Sandbox to execute code, Context to
 search documents, or Hindsight to retain user memory. Each of the six
 submodules has its own release and tests.
 
+For the services, GPU runtimes and shared infrastructure on the reference
+Kubernetes cluster, see the [deployed architecture map](docs/cluster-architecture.md).
+
 | Application | Ownership | Documentation |
 | --- | --- | --- |
 | Agent | User identity, chat queue, Rust agent loop, tool authorization and artifact publication | [Architecture](submodules/daedalus-agent/docs/architecture.md), [operations](submodules/daedalus-agent/docs/operations.md) |
