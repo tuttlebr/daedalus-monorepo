@@ -73,7 +73,13 @@ class PairCollectionTests(unittest.TestCase):
                             "finish_reason": "stop",
                             "message": {"content": "It was Atlas."},
                         }
-                    ]
+                    ],
+                    "usage": {
+                        "prompt_tokens": 150,
+                        "completion_tokens": 7,
+                        "total_tokens": 157,
+                        "prompt_tokens_details": {"cached_tokens": 100},
+                    },
                 }
             ).encode()
             with patch.object(
@@ -111,8 +117,41 @@ class PairCollectionTests(unittest.TestCase):
             self.assertEqual(first["expected"], "Atlas")
             self.assertEqual(first["answer"], "It was Atlas.")
             self.assertFalse(first["exact_match"])
+            self.assertEqual(
+                first["usage"],
+                {"prompt_tokens": 150, "completion_tokens": 7, "cached_tokens": 100},
+            )
             self.assertEqual(second["error"], "missing_agent_run_id")
             self.assertNotIn("exact_match", second)
+            self.assertNotIn("usage", second)
+
+    def test_usage_is_recorded_only_as_reported(self):
+        answer = {"finish_reason": "stop", "message": {"content": "Done."}}
+        for usage, expected in [
+            (None, None),
+            (
+                {"prompt_tokens": 12, "completion_tokens": 3},
+                {"prompt_tokens": 12, "completion_tokens": 3},
+            ),
+            ({"prompt_tokens": "12", "prompt_tokens_details": None}, None),
+            ({"prompt_tokens": True, "completion_tokens": -1}, None),
+        ]:
+            body = {"choices": [answer]} | ({} if usage is None else {"usage": usage})
+            with (
+                self.subTest(usage=usage),
+                patch.object(
+                    run_pairs,
+                    "wire",
+                    return_value=(
+                        200,
+                        {"X-Daedalus-Run-ID": "fixture-id"},
+                        json.dumps(body).encode(),
+                    ),
+                ),
+            ):
+                result = run_pairs.collect_answer("http://localhost/v1", "k", "Q?", 2)
+                self.assertEqual(result["answer"], "Done.")
+                self.assertEqual(result.get("usage"), expected)
 
     def test_invalid_selection_or_csv_is_caught_before_submission(self):
         for selection in ["0", "2-1", "1,9", "", "all,2"]:

@@ -77,13 +77,29 @@ def collect_answer(url, key, question, timeout):
     if not result["run_id"]:
         return {**result, "error": "missing_agent_run_id"}
     try:
-        choice = json.loads(raw)["choices"][0]
+        payload = json.loads(raw)
+        choice = payload["choices"][0]
         answer = choice["message"]["content"]
         finish = choice["finish_reason"]
         if not isinstance(answer, str) or not answer.strip() or finish != "stop":
             return {**result, "error": "incomplete_answer"}
     except (ValueError, KeyError, IndexError, TypeError):
         return {**result, "error": "invalid_chat_completion"}
+    # The app sums usage over every model call in the run and omits it when a
+    # call did not report it. Cached input is a subset of prompt tokens.
+    usage = payload.get("usage")
+    if isinstance(usage, dict):
+        details = usage.get("prompt_tokens_details")
+        counts = {
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "cached_tokens": details.get("cached_tokens")
+            if isinstance(details, dict)
+            else None,
+        }
+        counts = {k: v for k, v in counts.items() if type(v) is int and v >= 0}
+        if counts:
+            result["usage"] = counts
     return {**result, "answer": answer}
 
 
