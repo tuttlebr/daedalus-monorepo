@@ -15,6 +15,7 @@ flowchart TD
         stream -->|persist output| redis
         auto["Python autonomous worker"] --> agent
         agent -->|request or continuation with tool results| router["Switchyard"]
+        agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
     router -->|generation requests| model["Dynamo frontend and vLLM · daedalus-dynamo"]
@@ -26,6 +27,13 @@ flowchart TD
 ```
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](../submodules/daedalus-agent/docs/architecture.md)
+
+When a serving target declares its context window, Switchyard returns that
+capacity with the response. The Agent uses it and the model's reported input
+usage to budget later calls. The full workflow archives completed reads in the
+user's Redis tool-output cache under pressure. A model can reopen an exact
+document or sandbox result by reference. The live workflow selects the
+deterministic policy. [Agent context policy](../submodules/daedalus-agent/docs/long-running-workflows.md#context-during-a-run) · [Gateway target metadata](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md)
 
 The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](../submodules/daedalus-sandbox/docs/exploration-architecture.md)
 

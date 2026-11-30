@@ -1196,6 +1196,22 @@ preference and a project-specific condition. Section selection leaves that page
 intact, and the model can still attach the preference to the wrong project.
 [Agent memory preparation](../../../../submodules/daedalus-agent/builder/runtime/src/memory.rs)
 
+## L047 — Budget the lookup that follows a context edit
+
+Four individually small web reads exceeded a 32K test window on the local
+Inkling route. Grouping those reads let the next request fit. A later request
+still overflowed when the model reopened several full pages together. Reserve
+room for continuation, bound default page reads under pressure, and keep exact
+references and character offsets when the model moves on to a new lookup.
+Test a fact in the middle of a document as well as one at the boundary.
+
+Measure cache opportunity on the rendered request. Changing the advertised
+tool schema can move the first differing token ahead of the evidence edit.
+A suffix containing newly appended tool results also includes tokens the worker
+has never seen. Compare against the prior input in the same cache scope.
+[Agent context policy](../../../../submodules/daedalus-agent/docs/long-running-workflows.md#context-during-a-run) ·
+[Rendered-token measurement](../../../../submodules/daedalus-dynamo/scripts/measure_context_edits.py)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
