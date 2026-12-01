@@ -1279,3 +1279,5 @@ Agent's `x-switchyard-session-id` remains a cleanup candidate.
   changes; replay a curl request, a shell-syntax request and a lint request
   through the sandbox tool before editing its description; measure overlapping
   sandbox calls for 429s; read one live curated result for the `source` keys.
+
+A successful visual review can leave a requested page in the workspace. For HTML delivery, compare the final chat content with the staged bytes, interact with the preview, and reload the conversation. A review-only request should still return the visual findings.
