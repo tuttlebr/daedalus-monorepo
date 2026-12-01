@@ -1212,6 +1212,22 @@ has never seen. Compare against the prior input in the same cache scope.
 [Agent context policy](../../../../submodules/daedalus-agent/docs/long-running-workflows.md#context-during-a-run) ·
 [Rendered-token measurement](../../../../submodules/daedalus-dynamo/scripts/measure_context_edits.py)
 
+## L048 — Check which tool history reaches the next chat turn
+
+On December 1, the saved briefing contained tool results that the frontend
+dropped when preparing the next turn. In a replay through the released Agent
+and local high route, the model denied doing news and fantasy research. It
+also denied a calendar lookup in a separate fixture. Both answers identified
+the recorded tools when the prior assistant message included their names.
+
+Compare the saved assistant turn, the queued model input and the follow-up
+answer before attributing a denial to Hindsight or within-run compaction.
+A tool end event establishes a result was recorded. Its name alone cannot
+establish which article was read, whether the call succeeded or which claim
+it supported. Recheck when chat-history projection or truncation changes.
+[Chat submission](../../../../submodules/daedalus-agent/frontend/server/chat/submission.ts) ·
+[Model history](../../../../submodules/daedalus-agent/frontend/server/chat/natMessages.ts)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
