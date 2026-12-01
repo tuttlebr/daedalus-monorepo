@@ -1234,6 +1234,8 @@ With the sandbox’s 16 GiB virtual address limit, Playwright 1.61.1’s Chromiu
 
 For a joint test, stage a responsive canvas whose shape and color depend on the viewport. Ask the visual tool to identify the mark from the screenshot. The mobile and desktop cases passed through the built and deployed services on December 1, 2026. A second conversation could not read the first conversation’s page. [Sandbox contract](sandbox-contract.md) · [Toolbox smoke tests](../../../../submodules/daedalus-sandbox/tests/smoke_verification.py)
 
+A successful visual review can leave a requested page in the workspace. For HTML delivery, compare the final chat content with the staged bytes, interact with the preview, and reload the conversation. A review-only request should still return the visual findings.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
@@ -1279,5 +1281,3 @@ Agent's `x-switchyard-session-id` remains a cleanup candidate.
   changes; replay a curl request, a shell-syntax request and a lint request
   through the sandbox tool before editing its description; measure overlapping
   sandbox calls for 429s; read one live curated result for the `source` keys.
-
-A successful visual review can leave a requested page in the workspace. For HTML delivery, compare the final chat content with the staged bytes, interact with the preview, and reload the conversation. A review-only request should still return the visual findings.
