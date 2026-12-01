@@ -72,13 +72,13 @@ flowchart TD
     refresh -->|checkpoint progress| manifests[("Refresh manifest volume")]
     monitor["URL ingestion monitor"] -->|read status and metrics inputs| manifests
     refresh -->|extract documents| ingest["NV-Ingest and Nemotron parser"]
-    refresh -->|embed chunks| embed["Nemotron embedder"]
+    refresh -->|embed chunks| embed["Nemotron 3.5 Embed 1B · NVFP4"]
     refresh -->|write collection| vectors[("Milvus")]
     vectors --> meta[("etcd")]
     vectors --> object[("MinIO object storage")]
     agent["Rust agent runtime"] -->|embed query| embed
     agent -->|vector search| vectors
-    agent -.->|optional reranking| rank["Nemotron reranker"]
+    agent -.->|optional reranking| rank["Nemotron 3.5 Rerank 8B · NVFP4"]
     agent -->|identity-scoped recall and retention| memory["Hindsight API"]
     memory --> memdb[("PostgreSQL with vector storage")]
     memory -->|Nemotron adapter| embed
@@ -87,6 +87,8 @@ flowchart TD
 ```
 
 Each refresh Job sends documents to NV-Ingest for extraction, embeds the chunks and writes them to Milvus. The monitor mounts the refresh manifests read-only to report progress. Queries can use the index between refreshes. NV-Ingest has its own Redis, OpenTelemetry collector and Zipkin service. [Refresh jobs and monitor](../submodules/daedalus-context/url-ingest/README.md) · [Context topology](../submodules/daedalus-context/stack/topology.yaml)
+
+Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. [Retriever chart](../submodules/daedalus-context/nemotron-retriever/chart/values.yaml)
 
 Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](../submodules/daedalus-context/README.md)
 
