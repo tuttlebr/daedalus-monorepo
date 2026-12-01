@@ -1228,6 +1228,12 @@ it supported. Recheck when chat-history projection or truncation changes.
 [Chat submission](../../../../submodules/daedalus-agent/frontend/server/chat/submission.ts) ·
 [Model history](../../../../submodules/daedalus-agent/frontend/server/chat/natMessages.ts)
 
+## L049 — Verify rendered pixels through the vision model
+
+With the sandbox’s 16 GiB virtual address limit, Playwright 1.61.1’s Chromium headless shell exited at launch on x86-64. WebKit rendered a page under the same limit and in the built Bubblewrap toolbox with a 1 GiB container memory limit. Recheck both limits when updating the browser.
+
+For a joint test, stage a responsive canvas whose shape and color depend on the viewport. Ask the visual tool to identify the mark from the screenshot. The mobile and desktop cases passed through the built and deployed services on December 1, 2026. A second conversation could not read the first conversation’s page. [Sandbox contract](sandbox-contract.md) · [Toolbox smoke tests](../../../../submodules/daedalus-sandbox/tests/smoke_verification.py)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
