@@ -1228,6 +1228,24 @@ it supported. Recheck when chat-history projection or truncation changes.
 [Chat submission](../../../../submodules/daedalus-agent/frontend/server/chat/submission.ts) ·
 [Model history](../../../../submodules/daedalus-agent/frontend/server/chat/natMessages.ts)
 
+## L049 — Read the client's key shares before calling a TLS path hybrid
+
+On December 3, the Agent runtime and Switchyard listed `X25519MLKEM768` last
+and sent a key share for X25519 alone. A session was hybrid only when the
+server asked for a second hello. Five configured provider hosts did that for
+an offer in the old order. Fireworks negotiated X25519 and refused a
+hybrid-only offer. With the rustls `prefer-post-quantum` feature both binaries
+send the hybrid share first and keep the X25519 share.
+
+A probe from a hybrid-capable client shows what a server accepts. The session
+a service gets also depends on that service's library, group order and key
+shares. Capture the ClientHello of the built binary, as the wire tests in both
+repositories do. Python clients use the interpreter's OpenSSL, and the
+backend's 3.0 series has no ML-KEM. Recheck when a TLS library, its feature
+set or a provider endpoint changes.
+[Runtime manifest](../../../../submodules/daedalus-agent/builder/runtime/Cargo.toml) ·
+[Gateway patch](../../../../submodules/daedalus-switchyard/patches/hybrid-key-exchange.patch)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
