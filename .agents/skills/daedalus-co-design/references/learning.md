@@ -1254,6 +1254,26 @@ For a joint test, stage a responsive canvas whose shape and color depend on the 
 
 A successful visual review can leave a requested page in the workspace. For HTML delivery, compare the final chat content with the staged bytes, interact with the preview, and reload the conversation. A review-only request should still return the visual findings.
 
+## L051 — Compare workers against a single agent with the same source paths
+
+On a two-file question, one Agent could request both reads in the same model
+round. Two workers on the same model also answered correctly, but paid for
+separate contexts and a synthesis turn. Give both arms the same file hints,
+check that the workers actually overlap, and count tokens through the final
+answer. A serial worker arm isolates how much time overlap saves. Recheck this
+trade-off for longer independent questions or separately provisioned models.
+[Paired research evaluator](../../../../submodules/daedalus-agent/evaluation/tool-correctness/research_trial.py)
+
+## L052 — Check the negative answer against the inspected files
+
+A code index can return the same implementation file for several queries and
+omit the README. A pinned directory read can reveal the missing source. On a
+second synthetic repository, the Agent read both files and still substituted a
+similarly named constant for an undocumented one. Score the exact claim as
+well as its file citation and the tool receipts. Recheck after a change to the
+search loop or the model route.
+[Search progress](../../../../submodules/daedalus-agent/builder/runtime/src/search_progress.rs)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
