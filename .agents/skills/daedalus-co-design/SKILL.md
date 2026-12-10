@@ -37,8 +37,12 @@ user has not chosen a tradeoff, first target avoidable work at unchanged quality
 Do not treat a preferred route label, shorter prompt, or HTTP 200 as the outcome.
 
 Use a bounded read-only runtime capture on each relevant run, following
-[runtime evidence](references/runtime-evidence.md). Rank a short list of concrete
-hypotheses by observed impact, confidence and experiment cost, then select one.
+[runtime evidence](references/runtime-evidence.md). When chat stops after the
+Agent announces another step, check the final model turn and the tool receipts.
+[Trace a stalled chat](references/runtime-evidence.md#trace-a-chat-that-ends-on-a-progress-update)
+
+Rank a short list of concrete hypotheses by observed impact, confidence and
+experiment cost, then select one.
 Give each a predicted effect and a result that would disprove it. A hypothesis
 can target code as well as configuration. When instrumentation is missing, make
 the smallest measurement change needed to resolve the hypothesis, then resume
@@ -128,6 +132,9 @@ authorized build, backup and rollout preparation. If deployment is authorized,
 deploy via the owning entrypoint, check exact image/config identity, rerun the
 same task gates through the running application, and compare against baseline.
 Roll back a failed rollout and feed that failure into the next experiment.
+When only the Agent backend image changes, compare the installed and proposed Helm
+manifests and verify every workload that shares the image.
+[Scoped Agent rollout](references/optimization-loop.md#verify-a-scoped-agent-image-rollout)
 
 If authorization or access is missing, finish the reviewable candidate and exact
 rollout/rollback commands first, then name the specific missing action or input.
