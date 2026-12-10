@@ -1274,6 +1274,47 @@ well as its file citation and the tool receipts. Recheck after a change to the
 search loop or the model route.
 [Search progress](../../../../submodules/daedalus-agent/builder/runtime/src/search_progress.rs)
 
+## L053 — Check whether the model requested the step it announced
+
+On December 10, 2026, an interactive run ended with a short progress update
+after two successful searches. Its last model call returned 41 text bytes and
+zero tool calls. The Agent recorded completion. The same model-call ID showed
+success at Switchyard and the local Dynamo frontend. Once a run has closed, a
+new message in that conversation can resume the user's task. [Trace a stalled chat](runtime-evidence.md#trace-a-chat-that-ends-on-a-progress-update)
+
+To reproduce it, supply a synthetic search result and a tool-free progress
+sentence, then let the selected live model take the next turn. The previous
+image stopped at the sentence. The release image used the returned ID to read
+the record once and delivered its exact value. In tool-enabled chat, a short
+English promise of immediate action can trigger one corrective model turn.
+It uses the existing history, iteration budget, tool permissions and approval
+rules. A second consecutive match ends the run as incomplete. Check that
+streaming and buffered clients deliver the final answer once. Include a
+requested first-person draft or quotation, a clarification and a blocked read.
+The live LAN checks completed their dependent calls directly. The isolated
+replay exercised the correction. [Agent completion tests](../../../../submodules/daedalus-agent/builder/runtime/src/agent.rs)
+
+## L054 — Compare an image rollout with the installed Helm revision
+
+In the December 10 Agent rollout, a client-side render at the installed
+digest showed changes to Secrets and nginx configuration. A server-side
+control with the saved values matched the installed manifest. Changing the
+digest then affected three image fields across the backend and autonomous
+worker. A release scan required updated Ubuntu packages, so the replay and
+HTTP checks ran again on the image that reached those pods. Recheck the
+workloads sharing the image whenever the chart changes. [Scoped Agent rollout](optimization-loop.md#verify-a-scoped-agent-image-rollout)
+
+## L055 — Verify the creator on the signed media
+
+Agent commit `ff310c3e` set the default Content Credentials creator to
+`Icarus`. For attribution changes, compare the configured creator with
+`dc:creator` in the final image's active C2PA manifest. With local signing,
+the provisioning tests verified that changing the creator rotates the
+credential bundle and preserves the previously signed example. The tests used
+disposable credentials. To verify deployed attribution, inspect a newly signed
+Chat or Create output. The container signature covers the application image.
+[Content Credentials](../../../../submodules/daedalus-agent/docs/content-credentials.md) · [Creator rotation test](../../../../submodules/daedalus-agent/builder/tests/test_create_content_credentials.py)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

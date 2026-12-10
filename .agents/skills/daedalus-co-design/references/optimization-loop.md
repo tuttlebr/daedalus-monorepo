@@ -169,12 +169,38 @@ plane step. A regression requires rollback and another experiment, not relabelin
 the local candidate as a production win.
 
 Without deployment authorization, leave the tested patch/images and concrete
-commands ready for the final approval step. Do not repeatedly ask for authority
-already granted. Without a needed key, environment, build or evaluator, finish
-independent work and identify the precise missing prerequisite. Never manufacture
-access or widen permissions as an optimization.
+commands ready and name the scoped action the user can authorize in an ordinary
+chat reply. Use that authorization through verification. Without a needed key,
+environment, build or evaluator, finish independent work and identify the
+precise missing prerequisite. Never manufacture access or widen permissions
+as an optimization.
 
 End each cycle with an experiment decision and the next action. Keep reusable
 lessons concise and evidence-backed in `learning.md`; keep raw trials, site data
 and full patches/reports in private ignored artifacts. No scheduled or unattended
 optimizer is installed by this skill.
+
+### Verify a scoped Agent image rollout
+
+For an authorized backend image update, save the installed Helm revision and
+effective configuration for rollback. The chart uses `lookup` for existing
+Secrets. Render the installed digest with `helm upgrade --dry-run=server --reuse-values`
+and compare it with `helm get manifest`. Account for any existing differences,
+then repeat with only the candidate digest changed. Preserve the existing
+`forceRedeploy` annotation text with `--set-string` if Helm reformats its stored
+value. Summarize the diff by resource and field path to keep Secret contents
+private. The default backend and the autonomous worker's init and main containers share
+`images.backend` when both workloads are enabled. [Worker chart](../../../../submodules/daedalus-agent/helm/daedalus/templates/autonomous-agent-worker.yaml)
+
+Apply the release path's scan and signing policy. If a package fix changes the
+digest, repeat the scan, HTTP contracts and reproducing task on the replacement
+image. Before a `Recreate` rollout, check for unfinished backend runs, queued or
+pending stream jobs, and running autonomous actions. After rollout, match
+the ready pods' image IDs to the published image. [Agent release procedure](../../../../submodules/daedalus-agent/docs/operations.md)
+
+Exercise the hostname and the existing fixed NodePort from a non-node LAN
+client. Give the Agent a synthetic lookup whose second call needs a fresh ID
+from the first. Verify the answer independently and use the run ID to check
+successful tool receipts and one terminal outcome. For a streaming client,
+also check the final frame. Record whether the live model needed a correction
+and which failure turn the controlled replay supplied.

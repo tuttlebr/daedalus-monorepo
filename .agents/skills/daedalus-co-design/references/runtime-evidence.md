@@ -113,6 +113,26 @@ Use explicit denominators; account for bounded tails, restarts, missing replicas
 and unknown traffic origin. Deduplicate overlapping captures before claiming
 repeated evidence.
 
+### Trace a chat that ends on a progress update
+
+Find the backend run ID for the reported chat. The compatibility API returns
+it in `X-Daedalus-Run-Id`. For timestamped Kubernetes logs, remove the leading
+timestamp and strip any ANSI color escapes from the JSON severity field before
+decoding. Check that known events decode before interpreting an empty result.
+
+Check `is_error` on the last tool receipt (`tool_call_finished`), if any.
+Within the same run, pair the last `model_call_finished` with its
+`model_call_started` by `model_call`. The start event gives the offered
+`tool_count`. Compare the finish event's requested `tool_calls` and the
+`run_finished` outcome with the answer the user received. Follow the start
+event's `correlation_id` through Switchyard and the selected provider when
+available. A successful stop can still leave an announced read unexecuted.
+On versions with the continuation check, `progress_without_tool_call` records
+a detected announcement and `repeated` identifies a second one. Run
+`cargo test --locked progress` from the Agent's `builder/runtime` directory
+to exercise the dependent read, repeated announcements and resumed streams.
+[Agent completion behavior](../../../../submodules/daedalus-agent/docs/tool-correctness.md)
+
 ## Keep the learning useful
 
 Write a local report beside the capture: window/provenance, hypotheses, joint
