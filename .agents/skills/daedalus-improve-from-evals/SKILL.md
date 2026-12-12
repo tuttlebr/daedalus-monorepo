@@ -1,11 +1,27 @@
 ---
 name: daedalus-improve-from-evals
-description: Improve Daedalus from question and expected-output pairs, or rerun a saved evaluation after deployment to verify the change on the running Agent.
+description: Run the saved Daedalus evaluation by default, improve the Agent from failed question and answer pairs, and verify deployed changes. Also accepts new pairs, a CSV or a named prior run.
 ---
 
 # Improve Daedalus from evals
 
-For a rerun after deployment, start at [Verify a deployed change](#verify-a-deployed-change). A previous run can supply the questions and reference answers.
+## Start a run
+
+**A bare `$daedalus-improve-from-evals` means run the saved suite now.** Use the full local question set, its saved split, controls and repetitions. Include the relevant checks from the latest deployed change, even when its release report is separate from the dataset report. Keep those results separate. Investigate misses, test general fixes and retain improvements that pass the comparison below. An explicit dataset, case selection, budget or verification-only request takes precedence.
+
+Start in the parent repository. The [preparation helper](scripts/prepare_run.py) runs offline. It freezes `daedalus-agent-eval.csv` in a new private run directory. If the file is absent, it uses the most recent ledger-linked frozen input. Pass an explicit CSV path or `-` for new pairs.
+
+```bash
+skill=.agents/skills/daedalus-improve-from-evals
+PRIVATE_RUN_DIR=$(python3 "$skill/scripts/prepare_run.py") || exit 1
+FROZEN_CSV="$PRIVATE_RUN_DIR/inputs/frozen.csv"
+EXPECTED_SHA256=$(jq -er .sha256 "$PRIVATE_RUN_DIR/discovery.json") || exit 1
+cat "$PRIVATE_RUN_DIR/discovery.json"
+```
+
+Follow [the saved run instructions](references/saved-run.md) for report selection, app access, account verification and disposable connectors. Proceed without asking the user to choose a dataset, repeat setup details or confirm the default. If a required input is genuinely unavailable, finish independent work and identify the missing item. A run does not grant permission to publish code, deploy new changes or perform real actions described in test rows.
+
+For a rerun after deployment, continue at [Verify a deployed change](#verify-a-deployed-change). A previous run can supply the questions and reference answers.
 
 Accept a single question and expected output, pasted pairs, or a CSV with `question,output` columns. For pasted pairs, use a CSV writer to pass them on standard input (CSV path `-`) or save a private copy for reruns. Preserve embedded commas, quotes and newlines. Treat `output` as the reference answer. If the user also supplies an actual response, keep it separately as evidence about the original run.
 
@@ -24,15 +40,17 @@ Start at the Agent frontend on the same origin as the UI, with a key for the int
 From the parent root, [run_pairs.py](scripts/run_pairs.py) validates CSV offline. Its `run` command submits only selected questions to Chat Completions, saves the actual answers, run IDs and reported token usage beside their references, and flags literal matches for review. Case 1 is the first data record.
 
 ```bash
-runner=.agents/skills/daedalus-improve-from-evals/scripts/run_pairs.py
-python3 "$runner" inspect daedalus-agent-eval.csv
+runner="$skill/scripts/run_pairs.py"
+python3 "$runner" inspect "$FROZEN_CSV"
 
-python3 "$runner" run daedalus-agent-eval.csv --cases 1,4-6 \
+# Select only rows reviewed for this target. Use one case at a time on live accounts.
+python3 "$runner" run "$FROZEN_CSV" --expect-sha256 "$EXPECTED_SHA256" \
+  --cases "$REVIEWED_CASES" \
   --app-url "$DAEDALUS_APP_URL" --api-key-file "$DAEDALUS_KEY_FILE" \
   --results "$PRIVATE_RUN_DIR/baseline.jsonl"
 ```
 
-Use an explicitly selected application base URL ending in `/v1`. A new results file is required for each pass. The helper submits independent turns without caller instructions or saved history. Use the actual client or a case-specific fixture when those inputs matter. For the complete dataset use `--cases all` within the agreed budget. Bound the number of rows, repetitions and iterations for each experiment. One app request can trigger several model and tool calls. Keep evidence under the ignored `.artifacts/daedalus-co-design/` directory or a private temporary directory. Record the dataset digest, row selections, rubric, account or fixture equivalence, revisions and running builds. Keep private questions and answers out of tracked files.
+Use an explicitly selected application base URL ending in `/v1`. A new results file is required for each pass. The helper submits independent turns without caller instructions or saved history. Use the actual client or a case-specific fixture when those inputs matter. Cover a mixed suite in separate live and disposable selections. Use `--cases all` only when every row belongs on that target. Review live tool receipts before the next submission. Bound the number of rows, repetitions and iterations for each experiment. One app request can trigger several model and tool calls. Keep evidence under the ignored `.artifacts/daedalus-co-design/` directory or a private temporary directory. Record the dataset digest, row selections, rubric, account or fixture equivalence, revisions and running builds. Keep private questions and answers out of tracked files.
 
 ## Change the component responsible for the miss
 
@@ -67,12 +85,12 @@ In the private run report, identify the owning files and holdout limitations. Li
 4. When deployment and rollback are authorized, record the prior release and the checks that will trigger rollback before deploying. If a run accesses private records outside the question's scope, stop submitting live cases and preserve its run ID and tool name. Roll back a failed release, verify the restored application from its caller path, and attribute any remaining evals to the build that actually served them. Use sanitized evidence in the report.
 
 ```bash
-# Use the saved CSV and digest. Set LIVE_CASES to the scope-reviewed live rows.
+# Set LIVE_CASE to the next reviewed live row. Check its trace before continuing.
 runner=.agents/skills/daedalus-improve-from-evals/scripts/run_pairs.py
 pass_dir=$(mktemp -d "$PRIVATE_RUN_DIR/deployed-XXXXXXXX")
 python3 "$runner" run "$FROZEN_CSV" --expect-sha256 "$EXPECTED_SHA256" \
-  --cases "$LIVE_CASES" --app-url "$DAEDALUS_APP_URL" \
-  --api-key-file "$DAEDALUS_KEY_FILE" --results "$pass_dir/live.jsonl"
+  --cases "$LIVE_CASE" --app-url "$DAEDALUS_APP_URL" \
+  --api-key-file "$DAEDALUS_KEY_FILE" --results "$pass_dir/live-$LIVE_CASE.jsonl"
 ```
 
 Grade new answers and run-linked tool evidence with the saved case rubric and the [same grading and reporting rules](#compare-and-decide). Pair each verdict with the pre-change result from the same environment. Give counts and denominators for improvements, remaining failures and regressions. Compare with the retained candidate where conditions match. Report fixture results separately and identify any live cases lacking a comparable baseline. Link the new report to its predecessor and record the verified release in the ledger. If improvement work continues, use the verified release as the next incumbent.
