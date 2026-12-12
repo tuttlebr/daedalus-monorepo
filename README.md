@@ -16,14 +16,18 @@ It has no company affiliation.
 For the services, GPU runtimes and shared infrastructure on the reference
 Kubernetes cluster, see the [deployed architecture map](docs/cluster-architecture.md).
 
+Component links open the latest documentation on each repository's `main`.
+For the exact version in a checkout, read the same path under
+`submodules/daedalus-<component>/`.
+
 | Application | Ownership | Documentation |
 | --- | --- | --- |
-| Agent | User identity, chat queue, Rust agent loop, tool authorization and artifact publication | [Architecture](submodules/daedalus-agent/docs/architecture.md), [operations](submodules/daedalus-agent/docs/operations.md) |
-| Switchyard | Model routing, classification, provider translation and streaming | [README](submodules/daedalus-switchyard/README.md) |
-| Sandbox | Bubblewrap execution and offline verification; separate exploration v2 service | [README](submodules/daedalus-sandbox/README.md) |
-| Context | Curated ingestion, retrieval, embedding/reranking and infrastructure MCP services | [README](submodules/daedalus-context/README.md) |
-| Hindsight | Durable memory API deployment, adapted upstream images and persistent storage | [Agent integration](submodules/daedalus-hindsight/docs/daedalus-agent-integration.md) |
-| Dynamo | Local inference gateway, model recipes and serving runtimes | [Recipe guide](submodules/daedalus-dynamo/docs/model-recipes.md) |
+| Agent | User identity, chat queue, Rust agent loop, tool authorization and artifact publication | [Architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md), [operations](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md) |
+| Switchyard | Model routing, classification, provider translation and streaming | [README](https://github.com/tuttlebr/daedalus-switchyard/blob/main/README.md) |
+| Sandbox | Bubblewrap execution and offline verification; separate exploration v2 service | [README](https://github.com/tuttlebr/daedalus-sandbox/blob/main/README.md) |
+| Context | Curated ingestion, retrieval, embedding/reranking and infrastructure MCP services | [README](https://github.com/tuttlebr/daedalus-context/blob/main/README.md) |
+| Hindsight | Durable memory API deployment, adapted upstream images and persistent storage | [Agent integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md) |
+| Dynamo | Local inference gateway, model recipes and serving runtimes | [Recipe guide](https://github.com/tuttlebr/daedalus-dynamo/blob/main/docs/model-recipes.md) |
 
 ```mermaid
 flowchart LR
@@ -59,26 +63,33 @@ git submodule status
 ```
 
 A leading `-` on Sandbox and Hindsight is expected. Those repositories
-require separate access. Their documentation links refer to files in
-a complete checkout. If you have access to all six, run
+and their documentation require separate access. If you have access to all six, run
 `git submodule update --init --recursive` to initialize everything.
 
-For local text chat, follow the [Agent setup](submodules/daedalus-agent/README.md#local-setup).
+For local text chat, follow the [Agent setup](https://github.com/tuttlebr/daedalus-agent/blob/main/README.md#local-setup).
 It uses Compose and can call a model provider directly. You do not need to bring
 up GPU retrieval services or a sandbox to develop the chat loop.
 
 | You want to change | Start here |
 | --- | --- |
-| Chat, streaming, tools or user identity | [Agent architecture](submodules/daedalus-agent/docs/architecture.md) |
-| Model selection, provider settings or protocol translation | [Switchyard configuration](submodules/daedalus-switchyard/README.md#provider-configurations) |
-| Command execution, code checks or durable experiments | [Sandbox architecture](submodules/daedalus-sandbox/ARCHITECTURE.md) |
-| Document ingestion, retrieval or infrastructure MCP tools | [Context development](submodules/daedalus-context/CONTRIBUTING.md) |
-| Durable memory and bank-scoped access | [Hindsight integration](submodules/daedalus-hindsight/docs/daedalus-agent-integration.md) |
-| Local serving, GPU recipes or worker configuration | [Dynamo development](submodules/daedalus-dynamo/README.md) |
+| Chat, streaming, tools or user identity | [Agent architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md) |
+| Model selection, provider settings or protocol translation | [Switchyard configuration](https://github.com/tuttlebr/daedalus-switchyard/blob/main/README.md#provider-configurations) |
+| Command execution, code checks or durable experiments | [Sandbox architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md) |
+| Document ingestion, retrieval or infrastructure MCP tools | [Context development](https://github.com/tuttlebr/daedalus-context/blob/main/CONTRIBUTING.md) |
+| Durable memory and bank-scoped access | [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md) |
+| Local serving, GPU recipes or worker configuration | [Dynamo development](https://github.com/tuttlebr/daedalus-dynamo/blob/main/README.md) |
 | Connections between services or a complete task flow | [Service integration](docs/service-integration.md) |
 
 Check the owner's `AGENTS.md` before editing a submodule. Keep shared integration
 guidance in the parent repository.
+
+### Following main
+
+All six components track `main` in [.gitmodules](.gitmodules). The parent
+records exact commits for a reproducible checkout. For development, see
+[keeping local branches current](CONTRIBUTING.md#keeping-local-branches-current)
+to fetch every initialized component and fast-forward clean `main` branches
+without detaching them.
 
 ## Shared contracts
 

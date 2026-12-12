@@ -42,8 +42,8 @@ WebSocket. The frontend's optional OpenAI/Anthropic compatibility API enters thi
 same queue and executes Agent tools when using the `daedalus` application alias.
 Its optional `daedalus-model` alias forwards inference without the Agent loop.
 Direct clients of Switchyard's `/v1` API must execute any tool calls the model returns.
-See the [Agent request path](../submodules/daedalus-agent/docs/architecture.md#request-path)
-and [compatibility API](../submodules/daedalus-agent/docs/compatibility-api.md).
+See the [Agent request path](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md#request-path)
+and [compatibility API](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/compatibility-api.md).
 
 ## Connect the model path
 
@@ -82,12 +82,12 @@ An automatic task uses the separately deployed decision service for its initial
 choice. Tool continuations reuse the target and skip the judge. Classification
 failure selects the configured default. Explicit aliases bypass classification.
 Trimming classifier input preserves the model request. See
-[decision routing](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md).
+[decision routing](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md).
 
 For a Dynamo-backed target, trace the configured base URL to the shared
 inference gateway or the model's frontend Service. Match its served model ID
 and release to the resolved recipe before comparing runtime settings or stream
-behavior. [Dynamo model recipes](../submodules/daedalus-dynamo/docs/model-recipes.md)
+behavior. [Dynamo model recipes](https://github.com/tuttlebr/daedalus-dynamo/blob/main/docs/model-recipes.md)
 
 Gateway generation responses are SSE, including when a direct caller omits
 `stream` or sends `false`. Use a streaming client. The Agent's frontend
@@ -109,7 +109,7 @@ The output contains endpoints, model IDs and readiness policy. Merge those value
 into the Agent deployment and provision credentials separately. When the Agent
 Helm chart enables retrieval, translate the generated Milvus/readiness values
 into `retrieval.*`; generic backend environment overrides cannot replace them.
-The [Agent operations guide](../submodules/daedalus-agent/docs/operations.md#runtime-configuration)
+The [Agent operations guide](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md#runtime-configuration)
 lists the exact mapping.
 
 ### Curated search
@@ -152,7 +152,7 @@ Before enabling memory, check the model for each Hindsight role against the
 selected gateway routes. The chart's default aliases for text and vision are
 absent from the shipped Switchyard profiles. Redis chat history, Milvus
 documents and Hindsight memory have separate retention rules.
-[Hindsight integration](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md)
+[Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md)
 
 ### Infrastructure tools
 
@@ -190,7 +190,7 @@ V2 runs offline Python/data experiments in fresh OpenShell runtimes. Session
 generations and mutation idempotency keys protect file updates. Recovery restores
 accepted files, not process memory; ambiguous started runs become lost after
 cleanup rather than being replayed. There is no automatic fallback between v1
-and v2. See [Sandbox architecture](../submodules/daedalus-sandbox/ARCHITECTURE.md).
+and v2. See [Sandbox architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md).
 
 For either API, the Agent checks the returned bytes and calls the frontend's
 authenticated artifact publisher. The publisher stores the file and returns a
@@ -221,7 +221,7 @@ download a generated artifact.
 Use `x-request-id` and Agent model-call logs to trace a model attempt. A gateway
 retry may reuse that ID, while another Agent attempt receives a new one. Keep
 MCP session IDs, ingestion job IDs, sandbox execution IDs and exploration run IDs
-as their own identities. See [Agent runtime logs](../submodules/daedalus-agent/docs/operations.md#runtime-logs).
+as their own identities. See [Agent runtime logs](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md#runtime-logs).
 
 ## Find the failing connection
 

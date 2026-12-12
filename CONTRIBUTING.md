@@ -46,6 +46,45 @@ evaluation exports and deployment observations out of examples.
 
 See [governance](GOVERNANCE.md) for project priorities and how I make decisions.
 
+## Keeping local branches current
+
+Use the [checkout instructions](README.md#start-developing) for a build at
+the recorded commits. Git normally checks out submodule commits with a
+detached HEAD. For development, switch each component you want to follow to
+its local `main` branch and verify that it tracks `origin/main`. For example,
+run `git -C submodules/daedalus-agent switch main` in a clean checkout. A
+branch may already be newer than the parent's pin.
+
+For a clone using Git's default hooks directory and checkout behavior, review
+[the synchronization script](scripts/sync-main.sh) and run these commands
+from the parent root. They affect this clone only.
+
+```bash
+git config --local fetch.recurseSubmodules true
+hook=$(git rev-parse --git-path hooks/post-merge)
+cp -n scripts/sync-main.sh "$hook"
+git pull --ff-only
+git submodule status
+```
+
+A fetch updates remote references for initialized components without
+changing files. After a pull advances the parent by merging or fast-forwarding
+`main`, the hook fast-forwards clean component branches to the recorded
+commits. Leave `submodule.recurse` unset and use the plain pull above.
+Git's recursive checkout can detach HEAD. A rebase or an already up-to-date pull does not run
+the hook. Run `scripts/sync-main.sh` to check the pins again.
+
+To try newer component commits before the parent adopts them, run
+`scripts/sync-main.sh --latest`. This fetches and fast-forwards to each
+`origin/main` without staging any pins. A leading `+` in `git submodule status`
+means the component differs from its pin. Both modes skip local changes,
+detached checkouts, other branches and non-fast-forward updates.
+
+The install command preserves an existing hook. If you use one, integrate
+the script into it explicitly. The installed copy stays fixed until you
+review and replace it. To undo this setup, remove only the copy you installed
+and restore the previous local value of `fetch.recurseSubmodules`.
+
 ## Working together
 
 Follow the [code of conduct](CODE_OF_CONDUCT.md). [Get help](SUPPORT.md) or
