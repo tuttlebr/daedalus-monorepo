@@ -23,6 +23,13 @@ SPEC.loader.exec_module(contextctl)
 
 
 class ContextBoundaryTest(unittest.TestCase):
+    def setUp(self):
+        # The API can keep a stable request name across weight revisions.
+        # Check the server's primary name independently of the env generator.
+        chart = contextctl.load_yaml(CONTEXT / "nemotron-retriever/chart/values.yaml")
+        self.embedding_model = chart["embedder"]["servedModelName"]
+        self.reranker_model = chart["reranker"]["servedModelName"]
+
     def test_generated_endpoints_resolve_actual_agent_workflow(self):
         workflow = yaml.safe_load((AGENT / "backend/tool-calling-config.yaml").read_text())
         functions = workflow["functions"]
@@ -64,8 +71,8 @@ class ContextBoundaryTest(unittest.TestCase):
                 for value in (domain["uri"], domain["reranker_endpoint"], embedder["base_url"]):
                     self.assertIn(".synthetic-context.svc.cluster.local:", resolve(value))
                 rag = original_load(CONTEXT / "stack/rag-schema.yaml")
-                self.assertEqual(resolve(embedder["model_name"]), rag["embedding"]["model"])
-                self.assertEqual(resolve(domain["reranker_model"]), rag["reranker"]["model"])
+                self.assertEqual(resolve(embedder["model_name"]), self.embedding_model)
+                self.assertEqual(resolve(domain["reranker_model"]), self.reranker_model)
                 self.assertEqual(resolve(domain["database_name"]), rag.get("database", "default"))
 
     def test_agent_env_template_names_served_models(self):
@@ -79,16 +86,15 @@ class ContextBoundaryTest(unittest.TestCase):
             for line in (AGENT / ".env.template").read_text().splitlines()
             if "=" in line and not line.startswith("#")
         )
-        rag = contextctl.load_yaml(CONTEXT / "stack/rag-schema.yaml")
         generated = dict(
             token.split("=", 1)
             for token in shlex.split(contextctl.agent_env("production"), comments=True)
         )
-        self.assertEqual(template["EMBEDDING_MODEL"], rag["embedding"]["model"])
-        self.assertEqual(template["RERANKER_MODEL"], rag["reranker"]["model"])
+        self.assertEqual(template["EMBEDDING_MODEL"], self.embedding_model)
+        self.assertEqual(template["RERANKER_MODEL"], self.reranker_model)
         # Upload metadata records this ID; it must name the same embedding space.
-        self.assertEqual(template["EMBEDDING_NIM_MODEL_NAME"], rag["embedding"]["model"])
-        self.assertEqual(generated["EMBEDDING_NIM_MODEL_NAME"], rag["embedding"]["model"])
+        self.assertEqual(template["EMBEDDING_NIM_MODEL_NAME"], self.embedding_model)
+        self.assertEqual(generated["EMBEDDING_NIM_MODEL_NAME"], self.embedding_model)
 
     def test_agent_env_template_supplies_every_context_mcp_server(self):
         """The runtime rejects an empty MCP URL at startup, for any group.

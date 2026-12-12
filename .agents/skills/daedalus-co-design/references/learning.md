@@ -434,8 +434,11 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   although topology declares reranking fail-open. `refresh_promote.py` archived
   every `default` collection without a refresh fingerprint, including the
   agent's `meta` and `user_uploads*`.
-- **Verification:** parent `test_context_boundary.py` now checks template and
-  generated values against `rag-schema.yaml`; `contextctl` emits
+- **Verification:** parent `test_context_boundary.py` checks template and
+  generated values against the retriever chart's `servedModelName`. On
+  December 11, 2026, the chart and deployed reranker agreed on a stable API
+  name while `rag-schema.yaml` named the NVFP4 weights in `model`. Context
+  checks the weight and serving names separately. `contextctl` emits
   `EMBEDDING_NIM_MODEL_NAME` and both generated files pass `--check`; agent RSS
   tests cover fail-open discovery and fail-closed single-article mode
   individually. At that revision, running the RSS tests together exposed a
@@ -1314,6 +1317,47 @@ credential bundle and preserves the previously signed example. The tests used
 disposable credentials. To verify deployed attribution, inspect a newly signed
 Chat or Create output. The container signature covers the application image.
 [Content Credentials](../../../../submodules/daedalus-agent/docs/content-credentials.md) · [Creator rotation test](../../../../submodules/daedalus-agent/builder/tests/test_create_content_credentials.py)
+
+## L056 — Check which missing fields the tool result identifies
+
+On December 11, 2026, an Agent rejection repeated a nine-field list twice.
+Two missing fields in the synthetic briefing reproduced the repetition on
+Agent `c65119e5`. The local fix groups omissions by object and schema path.
+Only names from the schema belong in diagnostics. Instance paths can contain
+private keys. [Argument validation](../../../../submodules/daedalus-agent/builder/runtime/src/tool_contracts.rs)
+
+Inspect the next request for the exact missing set, an independent array
+bound, the original call ID and an unexecuted receipt. The paired HTTP check
+kept one validated render and reduced the two-field diagnostic from 416 to
+150 bytes. A scripted correction tests delivery. Measure real model repairs
+separately when changing the schema or retry policy.
+[Renderer regression](../../../../submodules/daedalus-agent/builder/runtime_http_check.py)
+
+## L057 — Count query slots and replacement capacity per host
+
+On December 11, 2026, Context `ed1be46c` counted enough Ready nodes while a
+Milvus query replica remained Pending. One eligible host had reserved most of
+its memory for classification. It still counted toward the minimum number of
+replicas per host used to calculate skew. Compare each host's allocatable
+memory with all scheduled requests, then check both placement and the extra
+capacity a rolling upgrade needs.
+
+The rendered candidate fit the observed slots with two replicas on one host
+and one on another. That layout can lose two replicas together. Check segment
+loading, memory pressure and an Agent search after any rollout. Recalculate
+when the classifier, query pool or host reservations change.
+[Query capacity](../../../../submodules/daedalus-context/nim-milvus-ms/chart/README.md#query-capacity)
+
+## L058 — Test the history setting separately from replayed content
+
+Switchyard `cd595c79` sends `interleaved` for Fireworks `low` and `disabled`
+for `instant`. The replay test had expected `disabled` for `low`. Compare the
+outgoing option with the selected target, then check the actual messages
+independently. Both Chat and Responses preserved tool IDs, arguments and
+results while excluding the private traces on the loopback Fireworks route.
+That check covers Switchyard's request, without establishing how the remote
+provider interprets the option.
+[History replay](../../../../submodules/daedalus-switchyard/tests/test_stream_contract.py)
 
 ## Q002: open findings and decisions
 

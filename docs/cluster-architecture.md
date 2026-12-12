@@ -70,6 +70,12 @@ Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached pr
 
 The Agent uses Milvus for curated documents and Hindsight for user-scoped memory.
 
+The deployed placement rule calls for one Milvus query replica on each of
+three eligible hosts. Each replica requests 64 GiB. The Decision API reserves
+80 GiB on one host, which still counts toward the spread rule even when it
+cannot fit a query replica. The [source chart](../submodules/daedalus-context/nim-milvus-ms/chart/README.md#query-capacity)
+adds a two-host fallback that has yet to be deployed.
+
 ```mermaid
 flowchart TD
     sources["Published PDFs and source URLs"] --> refresh["Refresh Job · per-collection CronJob template"]
