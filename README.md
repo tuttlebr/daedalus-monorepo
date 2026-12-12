@@ -1,9 +1,17 @@
 # Daedalus stack
 
-Start with the Agent to run a local chat session. Add Switchyard for model
-routing, Dynamo to serve a local model, Sandbox to execute code, Context to
-search documents, or Hindsight to retain user memory. Each of the six
-submodules has its own release and tests.
+Daedalus is a self-hosted AI assistant. Start with the Agent for local
+text chat. Add Switchyard for model routing, Dynamo to serve a local model,
+Sandbox to execute code, Context to search documents, or Hindsight to retain
+user memory. Each submodule has its own release and tests.
+
+Daedalus is a personal project by [Brandon Tuttle](https://github.com/tuttlebr).
+It has no company affiliation.
+
+[Get help](SUPPORT.md) · [Accessibility](SUPPORT.md#accessibility) ·
+[Contribute](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) ·
+[Report a vulnerability](SECURITY.md#report-a-vulnerability) · [License](#license) ·
+[Governance](GOVERNANCE.md)
 
 For the services, GPU runtimes and shared infrastructure on the reference
 Kubernetes cluster, see the [deployed architecture map](docs/cluster-architecture.md).
@@ -30,18 +38,30 @@ flowchart LR
     Context --> Storage[Milvus and document sources]
 ```
 
+Switchyard can send a request to a hosted provider or a local model through
+Dynamo. The Agent contacts Sandbox, Context and Hindsight directly.
 When a model requests a tool, the Agent checks the call, executes it and sends
 the result in the next model request. Switchyard streams the selected provider's
 reply.
 
 ## Start developing
 
-Initialize the pinned checkouts from this repository:
+With Git installed, clone the parent and initialize the public repositories
+at the commits it pins.
 
 ```bash
-git submodule update --init --recursive
+git clone https://github.com/tuttlebr/daedalus-monorepo.git
+cd daedalus-monorepo
+git submodule update --init -- submodules/daedalus-agent \
+  submodules/daedalus-context submodules/daedalus-dynamo \
+  submodules/daedalus-switchyard
 git submodule status
 ```
+
+A leading `-` on Sandbox and Hindsight is expected. Those repositories
+require separate access. Their documentation links refer to files in
+a complete checkout. If you have access to all six, run
+`git submodule update --init --recursive` to initialize everything.
 
 For local text chat, follow the [Agent setup](submodules/daedalus-agent/README.md#local-setup).
 It uses Compose and can call a model provider directly. You do not need to bring
@@ -94,6 +114,9 @@ git pull --ff-only
 git submodule update --init --recursive
 ```
 
+For a partial checkout, repeat the selective update in [Start developing](#start-developing)
+in place of the recursive update.
+
 From Agent, Switchyard, Sandbox or Context, `make deploy` builds and publishes
 the selected repository-owned images, then upgrades the existing Kubernetes
 release using that checkout's configuration. Configure the local deployment
@@ -128,3 +151,11 @@ Follow Context's environment guard before accessing its cluster resources.
 
 Keep changes and commits in their owning repositories. Preserve unrelated work;
 advance parent gitlinks only to intended, available commits when requested.
+
+## License
+
+The original work in this repository is licensed under the
+[Apache License, Version 2.0](LICENSE).
+Each submodule has its own license and third-party notices. Check them at the
+revision you use. Model weights, datasets and third-party services have their
+own terms. See [release checks](docs/maintaining.md#before-a-release).
