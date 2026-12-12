@@ -1,4 +1,4 @@
 interface:
   display_name: "Improve Daedalus from evals"
-  short_description: "Fix eval misses and verify them again after deployment"
-  default_prompt: "Use $daedalus-improve-from-evals to reproduce misses from my question and output pairs, test fixes on held-out cases, and rerun the saved cases after rollout."
+  short_description: "Run saved Daedalus evals and test fixes for misses"
+  default_prompt: "Use $daedalus-improve-from-evals to run the full saved suite, verify the latest release and test fixes for any misses on held-out cases."

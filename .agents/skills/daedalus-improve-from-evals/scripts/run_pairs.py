@@ -23,6 +23,11 @@ from co_design_loop import endpoint, secret, wire  # noqa: E402
 
 def load_pairs(path):
     data = sys.stdin.buffer.read() if path == Path("-") else path.read_bytes()
+    return parse_pairs(data)
+
+
+def parse_pairs(data):
+    """Validate exactly the bytes that will be fingerprinted and frozen."""
     reader = csv.DictReader(
         io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True
     )

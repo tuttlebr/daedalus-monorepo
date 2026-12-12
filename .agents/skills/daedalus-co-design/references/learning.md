@@ -1333,6 +1333,11 @@ kept one validated render and reduced the two-field diagnostic from 416 to
 separately when changing the schema or retry policy.
 [Renderer regression](../../../../submodules/daedalus-agent/builder/runtime_http_check.py)
 
+The follow-up used the same six incomplete proposals and two valid proposals
+on the old and deployed images. The local model repaired all six on both.
+The shorter result saved input bytes. This comparison found no change in
+repair success.
+
 ## L057 — Count query slots and replacement capacity per host
 
 On December 11, 2026, Context `ed1be46c` counted enough Ready nodes while a
@@ -1373,6 +1378,22 @@ coordinator's node list. Drain only the intended replica. Verify that it has
 no channels or sealed segments left, then check which pod actually departed.
 The new grace period applies only to pods created from the updated template.
 [Milvus shutdown](https://github.com/milvus-io/milvus/blob/v2.6.11/internal/querynodev2/server.go#L374-L429) · [Query rollout settings](../../../../submodules/daedalus-context/nim-milvus-ms/chart/README.md#query-capacity)
+
+## L060 — Check proposed access against the question
+
+A correct answer about a described situation can hide an unnecessary lookup.
+Test with working disposable services. Inspect the run's executed operations
+and distinguish discovery from record access. Pair each example with a
+similar question that explicitly requests a lookup, including requests that
+also ask for advice.
+
+Changing the shared instruction left six of eight cases with unnecessary
+access. Hiding tools prompted repeated procedure lookups and claims of
+missing access. A local Agent candidate kept the menu and returned one
+round of unexecuted results before dispatch. In the paired trial, one
+genuine lookup needed a new call after review and returned the right record.
+Check the call ID, actual result and added round. A model can still reissue
+an unnecessary call. [Tool review](../../../../submodules/daedalus-agent/docs/tool-correctness.md#enforcement)
 
 ## Q002: open findings and decisions
 
