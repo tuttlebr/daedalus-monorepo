@@ -30,6 +30,13 @@ flowchart TD
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](../submodules/daedalus-agent/docs/architecture.md)
 
+When a user asks for advice and the model chooses tools automatically, the
+Rust Agent can ask it to reconsider a lookup before contacting the service.
+Switchyard carries the `scope_review` result back to the model with the
+original call ID and `executed: false`. The model can request the lookup
+again with a fresh ID. The usual validation and approval checks apply.
+Autonomous work skips this review. [Tool dispatch](../submodules/daedalus-agent/docs/tool-correctness.md#enforcement)
+
 When a serving target declares its context window, Switchyard returns that
 capacity with the response. The Agent uses it and the model's reported input
 usage to budget later calls. The full workflow archives completed reads in the
