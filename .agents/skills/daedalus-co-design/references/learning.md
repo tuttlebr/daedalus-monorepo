@@ -1359,6 +1359,21 @@ That check covers Switchyard's request, without establishing how the remote
 provider interprets the option.
 [History replay](../../../../submodules/daedalus-switchyard/tests/test_stream_contract.py)
 
+## L059 — Check Milvus segment handoff during query rollouts
+
+On December 11, 2026, two query pods were Ready and the test collection
+reported Loaded while a search still referenced a retired QueryNode. The
+outgoing pod had only 30 seconds to shut down. With the rollout paused,
+moving the next replica's 46 sealed segments took over four minutes.
+The same search succeeded during that transfer and after replacement.
+
+Check live search and ranking alongside pod status. Before replacing a pod
+that still has the shorter grace period, match its UID and address to the
+coordinator's node list. Drain only the intended replica. Verify that it has
+no channels or sealed segments left, then check which pod actually departed.
+The new grace period applies only to pods created from the updated template.
+[Milvus shutdown](https://github.com/milvus-io/milvus/blob/v2.6.11/internal/querynodev2/server.go#L374-L429) · [Query rollout settings](../../../../submodules/daedalus-context/nim-milvus-ms/chart/README.md#query-capacity)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
