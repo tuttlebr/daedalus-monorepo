@@ -53,25 +53,28 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 ```mermaid
 flowchart TD
     router["Switchyard"] -->|automatic classification| judge["Decision API · NVIDIA GB10"]
-    router -->|all four generation tiers| front
+    router -->|max uses the base model, other tiers use Codex| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
-        gw["agentgateway · inference Gateway"] -->|model route| front
+        gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
         gw -->|catalog route| catalog["Model catalog"]
         front["NVIDIA Dynamo CPU frontend"] -->|TCP requests| worker["vLLM · Inkling-2-Mini"]
+        adapter["DynamoModel · inkling-codex"] -->|Dynamo operator loads LoRA| worker
         worker -->|tensor parallelism of 2| gpu["2 × NVIDIA L40S"]
         mx["ModelExpress"] --> mxredis[("Redis")]
         mx -->|stage weights| cache[("Shared NFS model cache")]
         front -->|mount| cache
-        worker -->|mount| cache
+        worker -->|base weights and LoRA files| cache
     end
 ```
 
-Switchyard sends automatic classification requests to the Decision API on one GB10 GPU. Its max, high, low and instant targets use the Dynamo frontend Service directly. Other clients can use the inference Gateway, which routes catalog requests to the model catalog and model requests to the same frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Switchyard sends automatic classification requests to the Decision API on one GB10 GPU. All four [local targets](../submodules/daedalus-switchyard/config/llms/local.toml) call the Dynamo frontend Service directly. The `max` target uses `thinkingmachines/Inkling-2-Mini`. The `high`, `low` and `instant` targets use `inkling-codex` with Inkling reasoning efforts `high`, `medium` and `low`, respectively. The inference Gateway sends model listings to the catalog and routes both model IDs to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+
+Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 
 The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. The Dynamo operator manages this deployment. The vLLM worker uses the default Kubernetes scheduler. KAI Scheduler, Grove and LeaderWorkerSet are also installed. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs.
 
-Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached prompt prefixes. Its L40S build includes SM89 shared-loop attention and a BF16 KV cache. [L40S TP2 recipe](https://github.com/tuttlebr/daedalus-dynamo/blob/main/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) · [Runtime and attention kernels](https://github.com/tuttlebr/daedalus-dynamo/blob/main/runtime/inkling-2-mini/README.md)
+Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached prompt prefixes. Its L40S build uses SM89 shared-loop attention and a BF16 KV cache. The worker mounts rank-32 LoRA settings from a ConfigMap and applies a checksum-verified patch to add adapter results directly to contiguous BF16 outputs. The worker also loads the checkpoint’s three-layer DSpark draft. It proposes seven tokens at a time for the selected target to verify. The scheduler runs one batch of up to 8,192 tokens at a time. Four sessions can share it. The shared weight files stay unchanged. [L40S TP2 recipe](https://github.com/tuttlebr/daedalus-dynamo/blob/main/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) · [Runtime and attention kernels](https://github.com/tuttlebr/daedalus-dynamo/blob/main/runtime/inkling-2-mini/README.md)
 
 ## How documents and memories reach the Agent
 

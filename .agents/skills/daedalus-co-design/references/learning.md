@@ -1433,6 +1433,48 @@ order. Both still have to make the same search and reranking requests.
 [Receipt comparison](../../../../submodules/daedalus-agent/builder/migration/document_tool_receipts_check.py)
 and [retrieval comparison](../../../../submodules/daedalus-agent/builder/migration/domain_retriever_http_check.py)
 
+## L063 — Check adapter discovery at the frontend and gateway separately
+
+Verified on December 13, 2026 UTC with the Inkling L40S TP2 recipe based on
+Dynamo checkout `15f29dc` and runtime `1.8.0.dev20261125`. During the worker
+replacement, the operator reported the graph ready and the LoRA loaded while
+the frontend still listed zero models. The frontend later listed both IDs.
+Switchyard uses that frontend directly. The shared gateway has its own
+exact-name routes and catalog.
+
+Wait for both IDs at the frontend, then test each through its actual client.
+For the adapter, check the worker's active LoRA metric and complete a streamed
+tool call with its result. Retest after changes to discovery, worker lifecycle
+or gateway routing. [Inkling adapter operations](../../../../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#codex-adapter-on-l40s)
+
+## L064 — Separate prompt reuse from generation speed
+
+For Inkling on L40S TP2 with Dynamo `1.8.0.dev20261125`, a prefix hit saves
+prefill work. Each generated token still attends to the full history in the
+global layers. Pair engine inter-token time by model ID, input length,
+cached tokens and concurrent work. Check the worker's generated-token and
+inter-token counters around the stream. A single AgentX session can run
+parallel subagent requests.
+
+When the wait is before the first event, compare consecutive Agent catalog
+digests with the reported cached tokens. Inkling declares tools at the start
+of the prompt. A changed catalog can invalidate a long prefix even when the
+conversation only adds a short result. Recheck after changes to templates,
+routing, tool exposure or cache policy.
+
+With DSpark, vLLM counts one inter-token observation per verification
+step. Divide the completed request's decode time by its output tokens
+after the first. Check that the worker and client counts agree. Repeat
+short scored tasks with zero cached tokens and with a warm prefix. A
+warm retry can hide a cold failure.
+
+On the L40S pair, doubling the prefill batch with two batches in flight
+increased the sliding-window reservation. Check the peak KV occupancy,
+preemptions and prefix hits on four independent long tool histories. One
+successful 524,288-token request does not establish concurrent capacity.
+
+[Inkling runtime](../../../../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-lora-kernels)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
