@@ -1395,6 +1395,44 @@ genuine lookup needed a new call after review and returned the right record.
 Check the call ID, actual result and added round. A model can still reissue
 an unnecessary call. [Tool review](../../../../submodules/daedalus-agent/docs/tool-correctness.md#enforcement)
 
+## L061 — Follow an autonomous result through scheduler acceptance
+
+Verified on December 13, 2026 UTC with scripted peers, Agent `6ed20868`
+and local candidate image `af563ad998bc`. Repeat after changes to charter
+validation or scheduler admission. Live provider recovery remains unmeasured.
+
+A built backend returned a valid game record for calendar discovery. The
+HTTP check passed and the scheduler refused the result. Exercise the worker's
+commit path with the original task and assert the resulting actions. Check
+ownership early enough for the model to correct the report, then recheck
+identity and capacity against current state at commit.
+
+In paired runs with scripted peers, formatting errors also hid duplicate
+observations because field validation stopped the final identity check. After
+any summary replacement, validate the whole report again. Pair completed
+discoveries with missing evidence, duplicate identities, partial results and
+an attempted write. Count actual dispatches across corrections.
+[Autonomy checks](../../../../submodules/daedalus-agent/docs/autonomy.md#validation)
+
+## L062 — Compare the operation and its receipt across runtime versions
+
+Verified on December 13, 2026 UTC with local Agent builds based on `6ed20868`,
+disposable Redis and scripted services. Repeat after changes to tool error
+handling, the background task envelope or idempotency.
+
+A scope header alone stopped background fixtures at admission. Supply the
+current task with only the tool under test. Check the number of upstream
+writes, the durable receipt and the result sent to both the model and the
+browser. Replay the same execution. A malformed result can leave a committed
+write and a recoverable tool error in a chat that ends normally.
+
+For intentional differences, keep the retained trace and assert each
+runtime's expected outcome. For example, a slow reranker produces a timeout
+on the retained retriever. The native retriever returns both hits in vector
+order. Both still have to make the same search and reranking requests.
+[Receipt comparison](../../../../submodules/daedalus-agent/builder/migration/document_tool_receipts_check.py)
+and [retrieval comparison](../../../../submodules/daedalus-agent/builder/migration/domain_retriever_http_check.py)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
