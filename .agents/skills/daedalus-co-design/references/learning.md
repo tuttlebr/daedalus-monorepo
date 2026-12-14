@@ -1475,6 +1475,23 @@ successful 524,288-token request does not establish concurrent capacity.
 
 [Inkling runtime](../../../../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-lora-kernels)
 
+## L065. Check the stories submitted to the daily renderer
+
+On December 14, 2026, the Agent submitted the same headline and article in
+the lead and a department. A replay on the deployed image from `acd7af5d`
+reproduced the saved HTML byte for byte. The first rejection identified a
+missing desk report. The correction changed only coverage and left the
+duplicate in place.
+
+Compare both renderer inputs before investigating the browser. The lead
+counts as reporting for its desk. Return overlapping stories and coverage
+errors together so the editor can fix both in the single correction. Recheck
+with a reworded article, a short recap from a different outlet and unrelated
+reports sharing a source. The live sandbox rejected the repeated story and
+accepted a corrected edition. Word overlap alone cannot identify every
+paraphrase. Revisit these checks when story fields or retry limits change.
+[Renderer tests](../../../../submodules/daedalus-agent/builder/tests/test_daily_summary_renderer.py)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
