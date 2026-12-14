@@ -1516,6 +1516,15 @@ fixture passed even when the worker lacked the system certificate bundle.
 [Browser boundary](sandbox-contract.md#live-browser-boundary) ·
 [Browser checks](../../../../submodules/daedalus-sandbox/tests/browser.test.cjs)
 
+For a live search, compare the first observation after typing with a later
+observation of the same query. A page can show the old list or a temporary
+empty result before the search request starts. Wait for delayed data requests
+within a time limit. A live event stream can stay open after the results
+appear. Check embedded documents separately. The outer document can stay
+empty while an iframe displays a working form.
+Verify that a control reference opens the form and that the returned row
+matches the query. A visible tab behind a dialog can still reject clicks.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
