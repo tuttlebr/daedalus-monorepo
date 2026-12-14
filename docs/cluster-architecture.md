@@ -68,7 +68,7 @@ flowchart TD
     end
 ```
 
-Switchyard sends automatic classification requests to the Decision API on one GB10 GPU. All four [local targets](../submodules/daedalus-switchyard/config/llms/local.toml) call the Dynamo frontend Service directly. The `max` target uses `thinkingmachines/Inkling-2-Mini`. The `high`, `low` and `instant` targets use `inkling-codex` with Inkling reasoning efforts `high`, `medium` and `low`, respectively. The inference Gateway sends model listings to the catalog and routes both model IDs to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Switchyard sends automatic classification requests to the Decision API, which serves `baselabs/elephant-1` on the GB10 in `daedalus-06`. All four [local targets](../submodules/daedalus-switchyard/config/llms/local.toml) call the Dynamo frontend Service directly. The `max` target uses `thinkingmachines/Inkling-2-Mini`. The `high`, `low` and `instant` targets use `inkling-codex` with Inkling reasoning efforts `high`, `medium` and `low`, respectively. The inference Gateway sends model listings to the catalog and routes both model IDs to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 
@@ -81,8 +81,8 @@ Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached pr
 The Agent uses Milvus for curated documents and Hindsight for user-scoped memory.
 
 Milvus prefers a separate host for each of its three query replicas. Each
-requests 64 GiB. The Decision API reserves 80 GiB on one of the three
-eligible hosts, leaving room for query replicas on the other two. The
+requests 64 GiB. The Decision API requests 32 GiB on `daedalus-06`.
+Two query replicas run on `daedalus-03` and one on `daedalus-04`. The
 [query placement rules](https://github.com/tuttlebr/daedalus-context/blob/main/nim-milvus-ms/chart/README.md#query-capacity)
 allow a two-to-one split. Losing the host with two replicas leaves one.
 During an upgrade, Milvus transfers segments to the remaining replicas
