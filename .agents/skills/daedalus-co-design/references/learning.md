@@ -1500,6 +1500,22 @@ accepted a corrected edition. Word overlap alone cannot identify every
 paraphrase. Revisit these checks when story fields or retry limits change.
 [Renderer tests](../../../../submodules/daedalus-agent/builder/tests/test_daily_summary_renderer.py)
 
+## L066. Verify a live browser action from the changed pixels
+
+An offline render proves that WebKit can display a staged page. To check live
+control, use a public test page whose button draws an unlabeled shape. Ask the
+Agent to identify its color from the screenshot. In the December 14, 2026
+check, the chat API went from reporting the browser unavailable to returning
+the correct color and shape with four successful browser calls. The button
+reference became invalid after the next observation. A separate conversation
+could neither observe the tab nor collect its downloaded file.
+
+Check the same path again after changes to the browser image, network policy,
+tool registration or vision transport. Include HTTPS in the test. A local
+fixture passed even when the worker lacked the system certificate bundle.
+[Browser boundary](sandbox-contract.md#live-browser-boundary) ·
+[Browser checks](../../../../submodules/daedalus-sandbox/tests/browser.test.cjs)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

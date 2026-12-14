@@ -21,7 +21,10 @@ flowchart TD
     router -->|generation requests| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
-    python -->|render or collect staged HTML| sandbox
+    python -->|render or collect staged HTML, stage downloads| sandbox
+    python -->|signed browser actions| browser["WebKit browser worker · llm-sandbox"]
+    browser -->|HTTP and HTTPS via local proxy| public["Public websites"]
+    browser -->|controls, text and requested frames| python
     python -->|viewport screenshot and question| vision["Configured vision model"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
     explore -->|runtime| shell["OpenShell gateway"]
@@ -45,6 +48,8 @@ document or sandbox result by reference. The live workflow selects the
 deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/long-running-workflows.md#context-during-a-run) · [Gateway target metadata](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md)
 
 The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool asks Playwright to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
+
+For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps a WebKit context per chat and returns fresh control references after each action. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 

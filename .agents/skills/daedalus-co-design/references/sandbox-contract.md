@@ -3,9 +3,9 @@
 Roots: `submodules/daedalus-agent` and `submodules/daedalus-sandbox`. Paths in
 the table are relative to those roots. Recheck current source and each owner's
 `AGENTS.md`; sandbox-local maintenance instructions apply when editing that repo.
-This reference covers Bubblewrap execution/linting and, when in scope, the
-separate exploration v2 service. A full-stack review includes both; an isolated
-v1 change need not broaden into v2. Neither service is a substitute endpoint.
+Bubblewrap execution, interactive browsing and exploration v2 have separate
+service endpoints and lifecycles. Trace the service that owns the operation
+and any other service it calls.
 
 | Boundary | Agent source | Sandbox source | Compatibility check |
 | --- | --- | --- | --- |
@@ -15,6 +15,7 @@ v1 change need not broaden into v2. Neither service is a substitute endpoint.
 | Workspaces and artifacts | Adapter scope/staging/publication; `frontend/pages/api/internal/sandboxArtifacts.ts`, `frontend/server/sandboxArtifactStore.ts` | `sandbox_server.py`: workspace locking, expiry, staging and collection | Trusted user/conversation isolation, file limits, pod-local persistence and authenticated download publication agree. |
 | Inline HTML delivery | `sandbox_html_response_tool` collects the named file and ends the turn with its content | Workspace file collection | Return the complete self-contained page from the authenticated conversation. Verify the preview after chat reload. |
 | Visual HTML review | `builder/visual_media/src/visual_media/visual_media_function.py` calls the Python sandbox adapter and the configured comprehension model | `tooling/render-html.cjs`, Playwright WebKit in the toolbox | The same authenticated conversation can stage and render the page. Check the pixels at both viewports through the vision tool and reject incomplete frames. |
+| Live website interaction | `builder/llm_sandbox/src/llm_sandbox/browser.py`, `builder/daedalus_runtime/tool_contracts.py` and the configured visual media tool | `browser/server.cjs`, `browser/session.cjs`, `browser/network.cjs`, `charts/browser/`, `deploy/browser.sh` | Verify signed conversation scope, stale control rejection, screenshot analysis, isolated download staging and expiry. |
 | Deployment | `.env.example`, `helm/daedalus/` | `charts/llm-sandbox/`, `custom-values.yaml`, `docker-compose.yaml`, `Dockerfile` | Actual endpoint, credential reference, image/rootfs, allowlist, resource limits and network policy match the consumer. |
 
 ## Decisions that cross the boundary
@@ -76,6 +77,21 @@ v1 change need not broaden into v2. Neither service is a substitute endpoint.
   duration, timeout/truncation and persistence; responses expose `requestId`.
   Join those exact IDs where available. Do not equate them with the agent's
   model-call correlation IDs or infer joins from timestamp proximity.
+
+## Live browser boundary
+
+The Python browser tool signs one action for a trusted chat scope. The worker
+keeps one WebKit context per conversation. References belong to one observation.
+After an uncertain outcome, observe the tab before acting again. The application
+uses the configured vision model for screenshot questions and the offline v1
+workspace for requested downloads. Keep browser network access separate from
+v1 and the exploration runtime.
+
+Use `tests/browser.test.cjs` with `WEBKIT_TEST=1` inside the browser image as
+in `deploy/browser.sh`. In a joint check, change a page with a button, ask
+about the new pixels and confirm another conversation cannot observe the tab.
+Check the Agent's tool receipts as well as the answer. The offline
+`render-html` test cannot establish live browser access.
 
 ## Exploration v2 boundary
 
