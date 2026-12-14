@@ -1525,6 +1525,22 @@ empty while an iframe displays a working form.
 Verify that a control reference opens the form and that the returned row
 matches the query. A visible tab behind a dialog can still reject clicks.
 
+## L067. Check that correcting a note preserves the work
+
+Verified on December 14, 2026 UTC with isolated services, disposable Redis
+and Agent images for `72bf4bea` and `e2d6fcf7`. On the earlier build a valid
+revision of an overlong note omitted the game from the first draft. The worker
+recorded completion and scheduled nothing. The newer build offered only the
+summary field once the rest of the report passed validation. Both preparation
+modes preserved the game, saved the evidence and scheduled one action.
+
+After changes to validation, tool menus or recovery, check an omitted observation
+and a repeated format error through the [charter HTTP test](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
+Inspect the scheduled actions and the number of service calls. Pair completed
+reads with a duplicate observation, missing evidence and an attempted write.
+A completed HTTP response alone cannot establish that a correction preserved
+the user's work.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
