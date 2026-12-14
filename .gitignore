@@ -4,8 +4,14 @@
 .DS_Store
 # Per-developer Claude Code permissions; the skills symlink stays tracked.
 .claude/settings.local.json
+
+# Local evaluation datasets, replay evidence and versioned exports
 daedalus-agent-eval.csv
 daedalus-agent-eval-results.csv
+daedalus-queries-v[0-9]*
+*-query-eval-*/
+daedalus-terminal-v[0-9]*
+/evaluation/daedalus-terminal/
 
 # Local credentials and development files
 .env
