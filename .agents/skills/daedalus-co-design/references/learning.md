@@ -732,6 +732,14 @@ and check whether the renderer actually ran. Replay the rejected turn against
 both images with synthetic evidence. Verify that a correction can deliver
 validated HTML and that a second malformed reply can still produce a sourced
 text briefing without repeating a completed read.
+
+On December 14, a fresh proposal after unreadable arguments omitted
+`edition.format` and included an extra field. The rejection allowed a correction,
+but the Agent disabled every tool before the next turn. Check the next request's
+tool choice alongside the rejection and the renderer execution count. Replay
+both a schema rejection and a duplicate-story rejection after an unreadable
+turn. A correctable edition needs the renderer alone, the validation feedback
+and the original evidence. Verify that a repeated failure still ends recovery.
 [Agent briefing recovery](../../../../submodules/daedalus-agent/docs/tool-correctness.md)
 
 ## L029: route composition and provider transport reach the optimization tools
