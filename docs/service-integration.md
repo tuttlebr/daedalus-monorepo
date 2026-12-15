@@ -71,9 +71,14 @@ the minimal local workflow does not configure that mapping. Additional generic
 Agent effort labels do not create gateway routes.
 
 In Switchyard, select a root `routes_*.toml` file and follow its includes. All
-shipped profiles use `config/decision/elephant.toml` to discover the model on
-the local decision service. Groundhog and Bison have separate decision
-fragments for custom profiles.
+shipped profiles include [the Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml).
+Switchyard checks that the Decision API serves
+`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` and reads its context limit.
+The [gateway patch](../submodules/daedalus-switchyard/patches/decision-api-nemotron.patch)
+counts the trained decision prompt and verifies the scored token count.
+Deploy the gateway image, classifier fragment and decision checkpoint together.
+Elephant, Groundhog and Bison have separate fragments for custom profiles.
+
 `config/routing/four-category.toml` defines the shared category policy.
 The files in `config/llms/` define provider clients and targets. The blended
 profile uses several providers. Read each composed target's model and
@@ -82,7 +87,9 @@ profile uses several providers. Read each composed target's model and
 An automatic task uses the separately deployed decision service for its initial
 choice. Tool continuations reuse the target and skip the judge. Classification
 failure selects the configured default. Explicit aliases bypass classification.
-Trimming classifier input preserves the model request. See
+The Decision API accepts text and JSON. For image requests, Switchyard
+skips scoring and forwards the original input to the default answering model.
+Trimming classifier input also preserves the full answering request. See
 [decision routing](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md).
 
 For a Dynamo-backed target, trace the configured base URL to the shared

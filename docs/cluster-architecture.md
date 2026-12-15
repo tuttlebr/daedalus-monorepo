@@ -18,6 +18,7 @@ flowchart TD
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
+    router -->|automatic classification| judge["Decision API · Nemotron 3.5 Decision"]
     router -->|max| baseten["Baseten"]
     router -->|high| fireworks["Fireworks"]
     router -->|low and instant| model["Dynamo frontend and vLLM · daedalus-dynamo"]
@@ -64,7 +65,8 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 
 ```mermaid
 flowchart TD
-    router["Switchyard"] -->|automatic classification| judge["Decision API · NVIDIA GB10"]
+    router["Switchyard"] -->|automatic classification| judge["Decision API · SGLang · Nemotron 3.5 Decision 8B NVFP4 · GB10"]
+    judge -->|load checkpoint| decisionCache[("Retained local model cache")]
     router -->|max| baseten["Baseten · Muse Spark Open"]
     router -->|high and default| fireworks["Fireworks · Inkling 2 Small"]
     router -->|low and instant| front
@@ -82,7 +84,18 @@ flowchart TD
     end
 ```
 
-Switchyard sends each new automatic task to the Decision API, which serves `baselabs/elephant-1` on the GB10 in `daedalus-06`. The Agent carries the selected tier across tool calls. Explicit aliases such as `daedalus/low` bypass classification. An unavailable or uncertain decision selects `high`, so automatic routing can send tool definitions and results to a hosted provider. [Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
+Switchyard sends text from each new automatic task to the [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml).
+SGLang serves `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the GB10 in
+`daedalus-06`. The pod requests 24 GiB of memory and loads the checkpoint from
+a separate 40 GiB local volume. Switchyard checks the served ID and fits the
+classifier input to the 16,384-token context. The answering model receives
+the full request.
+
+The Agent carries the selected tier across tool calls. Explicit aliases such
+as `daedalus/low` bypass classification. Images, uncertain decisions and
+classifier failures select `high` on the automatic route. That route can send
+images, tool definitions and results to a hosted provider.
+[Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
 
 All four [blended targets](../submodules/daedalus-switchyard/config/llms/blended.toml) use streaming Responses. Baseten serves `meta-models/muse-spark-open` for `max`. Fireworks serves `accounts/fireworks/models/inkling-2-small` with high reasoning effort for `high`. Switchyard adds explicit types to the function parameter schemas that Fireworks requires.
 
@@ -99,7 +112,7 @@ Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached pr
 The Agent uses Milvus for curated documents and Hindsight for user-scoped memory.
 
 Milvus prefers a separate host for each of its three query replicas. Each
-requests 64 GiB. The Decision API requests 32 GiB on `daedalus-06`.
+requests 64 GiB.
 Two query replicas run on `daedalus-03` and one on `daedalus-04`. The
 [query placement rules](https://github.com/tuttlebr/daedalus-context/blob/main/nim-milvus-ms/chart/README.md#query-capacity)
 allow a two-to-one split. Losing the host with two replicas leaves one.

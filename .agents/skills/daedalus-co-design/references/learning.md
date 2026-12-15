@@ -1192,6 +1192,16 @@ useful answer independently. Include typed visual decisions when a scorer serves
 the same API to other consumers.
 [Groundhog decision profile](../../../../submodules/daedalus-switchyard/config/decision/groundhog.toml) · [Input-budget behavior](../../../../submodules/daedalus-switchyard/docs/decision-input-limits.md)
 
+A System One endpoint can change its tokenization contract when the
+checkpoint changes. The [Nemotron profile](../../../../submodules/daedalus-switchyard/config/decision/nemotron.toml)
+uses a trained decision template. Chat settings that worked with Elephant
+cause a rejected request. Compare the raw tokenizer IDs with the native
+decision prompt IDs for ordinary text and a literal readout marker. Check
+the scored usage and classification event too. The default target can
+return a successful answer when scoring fails. Test direct image decisions
+and image answers through the gateway separately.
+[Prompt fitting and fallback](../../../../submodules/daedalus-switchyard/docs/decision-input-limits.md#nemotron-35-decision-8b-nvfp4)
+
 ## L044 — Preserve unknown readiness through both Kubernetes health tools
 
 A denied or empty component list and missing container readiness each leave
