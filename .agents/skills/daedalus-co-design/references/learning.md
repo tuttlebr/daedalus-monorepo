@@ -1523,12 +1523,22 @@ duplicate in place.
 
 Compare both renderer inputs before investigating the browser. The lead
 counts as reporting for its desk. Return overlapping stories and coverage
-errors together so the editor can fix both in the single correction. Recheck
+errors together so the editor can fix both in one correction. Recheck
 with a reworded article, a short recap from a different outlet and unrelated
 reports sharing a source. The live sandbox rejected the repeated story and
 accepted a corrected edition. Word overlap alone cannot identify every
 paraphrase. Revisit these checks when story fields or retry limits change.
 [Renderer tests](../../../../submodules/daedalus-agent/builder/tests/test_daily_summary_renderer.py)
+
+On December 15, two submissions kept the same pending date in a sports
+schedule. The HTML check returned an unfinished-token error without naming
+the field. Replay the submitted objects offline before increasing retries.
+Check the original field paths before the renderer rearranges departments
+or removes a photo. Test schedule shorthand alongside an unfinished draft,
+a source URL containing the same letters and a previously valid edition.
+After unreadable tool arguments, follow the remaining count through each
+correction and check both last-attempt success and text after exhaustion.
+[Briefing recovery checks](../../../../submodules/daedalus-agent/builder/runtime_http_check.py)
 
 ## L066. Verify a live browser action from the changed pixels
 
