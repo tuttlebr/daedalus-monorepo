@@ -82,10 +82,13 @@ Use sandbox `execution`/`execution_error` and readiness evidence as described in
 After changing the collector, run its offline behavior checks from the root:
 `PYTHONDONTWRITEBYTECODE=1 python3 .agents/skills/daedalus-co-design/scripts/test_capture_runtime.py`.
 
-Output goes to a fresh private directory under the root's ignored
-`.artifacts/daedalus-co-design/`. Logs are **raw and may contain sensitive data**;
-permissions and Git ignore are containment, not redaction. Inspect only needed
-fields. Never put raw bodies/headers in tracked files or external services.
+Use the collector's returned `output` path. It prefers a fresh private directory
+under the root's ignored `.artifacts/daedalus-co-design/`. When the checkout
+remaps ownership or grants group or public writes there, it tries
+`~/.local/state/daedalus-co-design/`. Collection requires an owner-only run
+directory. Logs are **raw and may contain sensitive data**. Check permissions
+again after capture on shared storage and inspect only the fields you need.
+Never put raw bodies or headers in tracked files or external services.
 Retain or remove local artifacts according to the user's needs. A manifest records
 errors and truncation bounds. Exit 2 means incomplete evidence: inspect successful
 captures and continue independent work without treating missing logs as healthy.
@@ -99,19 +102,52 @@ ConfigMap names, not their contents/hashes. For config-dependent claims, separat
 inspect only relevant non-secret live fields and hash the actual mounted/rendered
 routes. Distinguish live config from source hashes. Do not dump Secrets or env sets.
 
-Look for agent `run_started`, `prepare_finished`, `model_call_started`,
-`model_first_event`, `model_call_finished`, `run_finished`, `model_frame_rejected`;
-gateway request status/stream errors, `decision_api_model_discovered`,
-`decision_api_input_prepared`, `decision_api_classified`, timeout/fallback events;
-and decision-service failures. Verify current event names in code when absent.
-Classifier tokens do not measure answering-model input. First stream event may
-precede useful content. HTTP 200 proves neither stream success nor answer quality.
+Set `capture` to the collector's returned `output` directory. Summarize that
+capture locally, even if some workloads had no logs.
 
-Correlate explicit IDs where supported. Do not join requests by time/model name
-or shared affinity alone. Record observability gaps and reproduce in isolation.
-Use explicit denominators; account for bounded tails, restarts, missing replicas
-and unknown traffic origin. Deduplicate overlapping captures before claiming
-repeated evidence.
+```bash
+python3 .agents/skills/daedalus-co-design/scripts/summarize_runs.py "$capture"
+```
+
+The [summary](../scripts/summarize_runs.py) reads current and previous logs for
+`backend` in `daedalus-backend-*` pods and `switchyard` in `switchyard-*` pods.
+Compare the manifest with the selected workloads. A pod without matching logs
+may have a renamed container or no traffic. Check its role before interpreting
+the counts. Inspect custom deployments separately.
+
+The helper prints aggregate counts and timings without IDs, requests or error
+text. It pairs one `run_started` with one
+`run_finished` per run ID. Partial and ambiguous runs stay outside the outcome
+counts. Exit 2 means there were no paired runs or the input was unreadable.
+Check the manifest for missing replicas, restarts and truncation. An incomplete
+pair can mean the run crossed the capture window. Check event formats and
+coverage before extending a window within budget.
+
+Use the summary to select a failure or expensive run and a comparable success.
+Inspect only the fields needed to test an explanation.
+
+- Follow the worker job to the Agent's `span.run_id` or `fields.run_id`. Compare
+  preparation, time to first model event, time to useful output, total latency,
+  rounds, reported usage and the final delivery. Separate cancellations and
+  disconnects. An approval wait or recovered tool error can end in success.
+- Follow each `model_call_started.correlation_id` to Switchyard. The summary
+  counts only unique matches to a gateway status. A retry gets a new Agent
+  attempt ID. Several attempts can belong to one failed run, including HTTP
+  200 responses. Inspect `run_failed` phase and error kind, model decode and
+  finish events, classification, target reuse and fallback. Failure kinds and
+  HTTP codes can describe the same failure. Classifier tokens measure a
+  different request from the answering model's input.
+- Check the decision service, autonomous worker, stream workers and dependencies
+  separately. Compare their outcomes to the Agent's receipts. Join only on
+  propagated IDs. If none are available, keep service counts separate.
+  Account for unknown traffic origin, deduplicate overlapping captures and
+  split evidence at build changes before drawing conclusions.
+
+Turn a recurring or high-impact pattern into a synthetic case with a predicted
+failure and a control. [Run the improvement loop](optimization-loop.md) through
+the actual consumer. After an authorized rollout, check the same signals in
+fresh logs alongside the task result. Record unmatched attempts and partial
+coverage. A quiet window cannot establish that a defect is fixed.
 
 ### Trace a chat that ends on a progress update
 
@@ -135,9 +171,16 @@ to exercise the dependent read, repeated announcements and resumed streams.
 
 ## Keep the learning useful
 
-Write a local report beside the capture: window/provenance, hypotheses, joint
-impact, changes/checks, outcome and gaps. Read existing lessons first. Track only
-reusable, sanitized knowledge in `learning.md`:
+Write a private local report beside the capture. Include the window, revisions,
+builds and hypotheses. Account for every path in [the submodule inventory](../../../../.gitmodules),
+even when a service was idle or hosted elsewhere. For each, identify the
+implementation and consumer checked, evidence of its effect on the Agent,
+what changed or why no change was warranted, and any gaps. A source hash alone
+establishes provenance. Record the before/after task result, tests run, docs
+updated and rollout status. Link the report from the experiment ledger.
+
+Read existing lessons first. Keep only reusable, sanitized knowledge in
+`learning.md` and include the following details.
 
 - Stable ID and status: verified, hypothesis or superseded.
 - Condition and affected owners/contract.
@@ -153,9 +196,8 @@ log content. If nothing new is verified, say so in the run report without churn.
 
 ## Active feedback experiments
 
-Use [the recursive loop](recursive-loop.md) for authorized synthetic LAN probes
-and policy experiments. It reads API credentials from a private local file,
+Use [the classifier runner](recursive-loop.md) for authorized synthetic LAN probes
+and classifier policy experiments. It reads API credentials from a private local file,
 records source/runtime provenance, compares candidate classifier policies in
-isolated gateway processes, and captures both backend and gateway logs. Exact-ID
-correlation gaps remain explicit until the emitting agent is deployed. It never
+isolated gateway processes, and captures both backend and gateway logs. It never
 submits raw logs or credentials to the proposal model.

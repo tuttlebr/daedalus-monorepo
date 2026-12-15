@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bounded, read-only Kubernetes evidence capture. Raw output stays Git-ignored."""
+"""Bounded, read-only Kubernetes evidence capture in private local storage."""
 
 import argparse
 from datetime import datetime, timedelta, timezone
@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import tempfile
 import time
@@ -117,6 +118,27 @@ def pod_summary(pod):
     }
 
 
+def capture_directory():
+    """Avoid a shared checkout that remaps owners or widens permissions."""
+    prefix = utc_now().strftime("%Y%m%dT%H%M%SZ-")
+    for parent in (ROOT / ".artifacts", Path.home() / ".local" / "state"):
+        base = parent / "daedalus-co-design"
+        try:
+            base.mkdir(parents=True, exist_ok=True, mode=0o700)
+            info = base.lstat()
+            if (not stat.S_ISDIR(info.st_mode) or info.st_uid != os.geteuid()
+                    or info.st_mode & 0o022):
+                continue
+            output = Path(tempfile.mkdtemp(prefix=prefix, dir=base))
+        except OSError:
+            continue
+        info = output.stat()
+        if info.st_uid == os.geteuid() and stat.S_IMODE(info.st_mode) == 0o700:
+            return output
+        output.rmdir()
+    raise RuntimeError("Cannot create a private directory for raw logs")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--context", required=True, type=nonempty, help="explicit kube context")
@@ -135,9 +157,7 @@ def main():
                         help="repeat to replace default pod-name prefixes")
     args = parser.parse_args()
     os.umask(0o077)
-    base = ROOT / ".artifacts" / "daedalus-co-design"
-    base.mkdir(parents=True, exist_ok=True, mode=0o700)
-    output = Path(tempfile.mkdtemp(prefix=utc_now().strftime("%Y%m%dT%H%M%SZ-"), dir=base))
+    output = capture_directory()
     started = utc_now()
     since = (started - timedelta(minutes=args.since_minutes)).isoformat().replace("+00:00", "Z")
     prefixes = args.pod_prefix or list(DEFAULT_PREFIXES)

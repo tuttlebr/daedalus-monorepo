@@ -42,6 +42,11 @@ original call ID and `executed: false`. The model can request the lookup
 again with a fresh ID. The usual validation and approval checks apply.
 Autonomous work skips this review. [Tool dispatch](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/tool-correctness.md#enforcement)
 
+Before the first model call, the [home workflow](../submodules/daedalus-agent/backend/tool-calling-config.yaml)
+selects recent history with a budget of 50 messages and 320,000 estimated
+tokens. It keeps the latest message intact. Instructions, tool definitions
+and output also need room in the selected model's context window.
+
 When a serving target declares its context window, Switchyard returns that
 capacity with the response. The Agent uses it and the model's reported input
 usage to budget later calls. The full workflow archives completed reads in the

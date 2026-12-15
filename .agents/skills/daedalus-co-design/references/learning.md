@@ -969,6 +969,26 @@ and the original evidence. Verify that a repeated failure still ends recovery.
 - **Recheck:** LangChain/OpenAI dependency upgrades, the verifier's model
   client, and Switchyard required-streaming or terminal-event handling.
 
+On December 15, 2026 UTC, the built Agent `996f4062` and Switchyard
+`4f6b4b0b` exposed three more checks for a synthetic provider.
+
+- **Final verdict.** A completed stream replaced supported with unsupported.
+  The wrapper kept the draft. Check the [receipt and next turn](../../../../submodules/daedalus-agent/builder/migration/leaf_check.py)
+  after a correction, withdrawal and terminal-only message, directly and
+  through the gateway. Retain valid earlier parts if the repeated output
+  is empty. In a single completed answer, two conflicting verdicts produced
+  different results when reversed. Check [the parser](../../../../submodules/daedalus-agent/builder/source_verifier/src/source_verifier/critic.py)
+  with duplicate fields and a single verdict quoting JSON evidence.
+- **Create.** A generated image hid a failed unary brief request when the
+  gateway required streaming. Compare [the submitted prompt](../../../../submodules/daedalus-agent/builder/runtime_http_check.py)
+  with the saved image context. Exercise a corrected brief, an exact prompt
+  that skips planning and a failed stream that preserves the original wording.
+- **First use.** The verifier initialized both sync and async clients on its
+  first call. Measure setup and event-loop delay separately from source
+  retrieval and inference. A shared asynchronous SDK client preserved both
+  Chat and Responses request bodies in paired local checks. Recheck warm
+  calls, shutdown and cancellation after a client change.
+
 ## L036 — KV reuse across effort changes on Baseten
 
 On 2026-11-20, eight bounded Responses requests exercised the mounted
@@ -1534,6 +1554,13 @@ recorded completion and scheduled nothing. The newer build offered only the
 summary field once the rest of the report passed validation. Both preparation
 modes preserved the game, saved the evidence and scheduled one action.
 
+On December 15, 2026 UTC, Agent `996f4062` still lost that action when the
+first note was absent, blank or the wrong type. The revised validator kept
+the findings in both preparation modes and required a valid replacement.
+Test permission to correct the note separately from permission to supply
+a fallback. A draft that exceeded a format limit can qualify for a fallback
+on a verified read. A missing note cannot.
+
 After changes to validation, tool menus or recovery, check an omitted observation
 and a repeated format error through the [charter HTTP test](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
 Inspect the scheduled actions and the number of service calls. Pair completed
@@ -1559,6 +1586,27 @@ must keep reasoning private and accept the completed message. With both
 fixes the same task completed on the first model call. Recheck both boundaries
 when a provider changes transport or event shape.
 
+## L069. Check the failure flag at the next model turn
+
+On December 15, 2026 UTC, Agent `996f4062` reported a nested critic error
+and unavailable memory as successful calls. The verifier ran a ninth
+identical check with a limit of eight. Both memory adapters agreed on the
+wrong status, so the old migration comparison passed.
+
+Check the original tool event, the logged failure flag, the model's error
+envelope and the next tool menu. Use an alias and repeat the same arguments
+with fresh call IDs until the configured limit. Include a changed claim,
+valid unsupported verdict and recovered recall. A cached fetch can still
+lead to another critic call. For a [lost write response](../../../../submodules/daedalus-agent/builder/migration/memory_tools_check.py),
+count service requests and verify that the reservation prevents replay.
+Keep synthetic private diagnostics out of logs and receipts.
+
+The [NVIDIA Docs HTTP comparison](../../../../submodules/daedalus-agent/builder/migration/nvidia_docs_http_check.py)
+also passed across all four profiles when every adapter missed a nested
+`result.isError`. Check a valid MCP error result separately from an HTTP or
+RPC failure. An `isError` field inside the document's structured content
+must leave the outer result successful.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
@@ -1572,19 +1620,24 @@ Agent's `x-switchyard-session-id` remains a cleanup candidate.
   per-client `max_retries` and `timeout_ms` (L019). The Agent has a model idle
   timer and a whole-run deadline. Switchyard checks its own process at
   `/health`. Check the separately deployed decision service with a new automatic
-  task. Groundhog has a 45-second classification deadline and Elephant has a
-  2-second deadline. A failed decision selects `default_target`. Compare the
-  mounted routes with the explicitly selected source.
+  task. The December 15 source profiles at Switchyard `4f6b4b0b` include
+  `config/decision/elephant.toml` with model discovery and a 15-second
+  deadline. A failed decision selects `default_target`. Compare the mounted
+  routes with the explicitly selected source before attributing latency.
 - **Sandbox.** One execution per pod plus ClientIP affinity gives the single
   backend one slot; a busy 429 is returned to the model unretried although
   nothing ran. Up to 1 MiB of stdout/stderr enters model history uncapped. The
   tool description lists curl URL tests although the network is isolated,
   understates the `command` grammar and never mentions the 13 check/lint
   wrappers; the agent's tool-config rules require paired model behavior before
-  changing it. Discovery prints the server maximum timeout, not the agent's
-  60 s cap. Reserved environment names differ (agent 20 names and 2 prefixes,
+  changing it. Reserved environment names differ (agent 20 names and 2 prefixes,
   server 41 and 10) and are not advertised. An abandoned execution holds its
   slot until timeout. Exploration results are base64 and polled per model turn.
+- **Sandbox timeout follow-up, December 15, 2026 UTC.** On Agent `996f4062`
+  the model followed the advertised 120-second maximum and hit the Agent's
+  60-second cap before execution. The local fix reports the lower of the two
+  in both adapters. [Replay discovery followed by execution](sandbox-contract.md)
+  with both limit orderings. The service still reports its own maximum.
 - **Context.** No working relevance floor: `distance_cutoff` assumes L2 and is a
   no-op on the COSINE curated collections, and the schema forbids negative
   thresholds although reranker scores are raw logits; needs calibration. The

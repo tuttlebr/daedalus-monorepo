@@ -1,0 +1,178 @@
+"""Offline captures with synthetic events from the Agent and Switchyard."""
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import summarize_runs
+
+ATTEMPT = "dc-" + "a" * 64
+OTHER = "dc-" + "b" * 64
+
+
+def event(name, run="private-run", **fields):
+    return json.dumps(
+        {"level": "INFO", "span": {"run_id": run}, "fields": {"event": name, **fields}}
+    ).replace("INFO", "\x1b[32mINFO\x1b[0m")
+
+
+class RunSummaryTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.manifest = {"gaps": [], "commands": [], "pods": []}
+
+    def log(self, container, records, mode="current", code=0):
+        pod = "daedalus-backend-a" if container == "backend" else "switchyard-a"
+        label = f"{pod}--{container}--{mode}"
+        self.manifest["pods"].append({"name": pod})
+        self.manifest["commands"].append({"label": label, "exit_code": code})
+        (self.root / "manifest.json").write_text(json.dumps(self.manifest))
+        (self.root / f"{label}.stdout").write_text(
+            "".join(f"2026-12-01T00:00:00Z {row}\n" for row in records)
+        )
+
+    def test_gateway_200_does_not_mask_failed_agent_or_disclose_content(self):
+        self.log(
+            "backend",
+            [
+                event("run_started"),
+                event("model_call_started", correlation_id=ATTEMPT),
+                event("model_retry_scheduled"),
+                event("model_call_started", correlation_id=OTHER),
+                event("run_failed", error_kind="json", reason="private-body"),
+                event("run_finished", outcome="failed", elapsed_ms=99),
+            ],
+        )
+        self.log(
+            "switchyard",
+            [
+                f'status=200 correlation_id="{ATTEMPT}" error="private-body"',
+                f'status=400 correlation_id="{OTHER}f"',
+                f'status=401 error=private correlation_id="{OTHER}"',
+            ],
+        )
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["outcomes"], {"failed": 1})
+        self.assertEqual(report["elapsed_ms"]["failed"]["median"], 99)
+        self.assertEqual(report["run_failure_signals"], {"json": 1})
+        self.assertEqual(report["events_in_paired_runs"]["model_retry_scheduled"], 1)
+        self.assertEqual(
+            report["gateway_attempts"],
+            {
+                "http_200": 1,
+                "unmatched": 1,
+                "2xx_attempts_in_failed_runs": 1,
+            },
+        )
+        for text in ("private", ATTEMPT, OTHER):
+            self.assertNotIn(text, json.dumps(report))
+
+    def test_tool_errors_approvals_and_run_outcomes_are_distinct(self):
+        self.log(
+            "backend",
+            [
+                event("run_started"),
+                event("tool_call_finished", is_error=True, approval_required=True),
+                json.dumps(
+                    {
+                        "fields": {
+                            "event": "tool_call_finished",
+                            "is_error": True,
+                            "run_id": "private-run",
+                        }
+                    }
+                ),
+                event("run_finished", outcome="completed"),
+                event("run_started", "second"),
+                event("run_finished", "second", outcome="cancelled", elapsed_ms=5),
+            ],
+        )
+        self.log(
+            "backend",
+            [
+                event("run_started", "old"),
+                event("run_finished", "old", outcome="disconnected"),
+            ],
+            mode="previous",
+        )
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["paired_runs"], 3)
+        self.assertEqual(report["outcomes"], {"completed": 1, "cancelled": 1, "disconnected": 1})
+        self.assertEqual(
+            report["events_in_paired_runs"], {"tool_call_finished": 2, "tool_error_receipts": 1}
+        )
+        self.assertNotIn("completed", report["elapsed_ms"])
+
+    def test_duplicate_ids_are_not_joined(self):
+        self.log(
+            "backend",
+            [
+                event("run_started"),
+                event("model_call_started", correlation_id=ATTEMPT),
+                event("model_call_started", correlation_id=ATTEMPT),
+                event("model_call_started", correlation_id=OTHER),
+                event("run_finished", outcome="completed"),
+            ],
+        )
+        self.log(
+            "switchyard",
+            [
+                f'status=200 correlation_id="{ATTEMPT}"',
+                f'status=200 correlation_id="{OTHER}"',
+                f'status=500 correlation_id="{OTHER}"',
+            ],
+        )
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["gateway_attempts"], {"ambiguous": 3})
+
+    def test_partial_and_undecodable_evidence_does_not_establish_completion(self):
+        self.manifest["gaps"].append("private truncation detail")
+        self.log(
+            "backend",
+            [
+                "private truncated record",
+                event("run_started", "first"),
+                event("run_finished", "second", outcome="completed"),
+                event("run_started"),
+                event("run_started"),
+                event("run_finished", outcome="failed"),
+            ],
+        )
+        self.log(
+            "backend",
+            [event("run_finished", "first", outcome="completed")],
+            mode="previous",
+            code=1,
+        )
+        stdout = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["summary", str(self.root)]),
+            contextlib.redirect_stdout(stdout),
+        ):
+            self.assertEqual(summarize_runs.main(), 2)
+        self.assertNotIn("private", stdout.getvalue())
+        report = json.loads(stdout.getvalue())
+        self.assertEqual(report["paired_runs"], 0)
+        self.assertEqual(
+            report["coverage"],
+            {
+                "backend_logs": 1,
+                "switchyard_logs": 0,
+                "capture_gaps": 1,
+                "unavailable_logs": 1,
+                "partial_runs": 2,
+                "ambiguous_runs": 1,
+                "undecoded_lines": 1,
+            },
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -71,8 +71,9 @@ the minimal local workflow does not configure that mapping. Additional generic
 Agent effort labels do not create gateway routes.
 
 In Switchyard, select a root `routes_*.toml` file and follow its includes. All
-shipped profiles select local Groundhog through `config/decision/groundhog.toml`.
-Bison and Elephant have separate decision fragments for custom profiles.
+shipped profiles use `config/decision/elephant.toml` to discover the model on
+the local decision service. Groundhog and Bison have separate decision
+fragments for custom profiles.
 `config/routing/four-category.toml` defines the shared category policy.
 The files in `config/llms/` define provider clients and targets. The blended
 profile uses several providers. Read each composed target's model and
@@ -96,6 +97,23 @@ response; that is a separate consumer-facing contract. Provider-affinity headers
 come from the selected gateway client configuration. The agent supplies routing
 identity separately from the provider affinity setting and the per-attempt
 correlation ID.
+
+The Agent's source verifier also calls the configured model. Set `api_type`
+to `chat` for a Chat-only endpoint. The default is `responses`. When testing a
+provider, send a correction after a provisional verdict and confirm the next
+Agent turn sees the [completed answer](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/responses-accumulation.md#text-responses-for-python-tools).
+
+Create uses streaming Responses to prepare an image brief. When the main
+model endpoint serves only Chat, configure a Responses endpoint with the
+[image prompt settings](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md).
+Check the prompt sent to the image service against the saved image context.
+An exact prompt bypasses this step. Failed planning leaves a visible warning.
+
+For scheduled tasks, the Agent worker checks the report against the task it
+started. If only the public note is invalid, the next model turn can replace
+that note while the Agent keeps the findings. A missing or blank note requires
+a valid correction. Verify the scheduled follow-up as well as the model's
+response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
 
 ## Connect the information layer
 
@@ -146,7 +164,10 @@ upload metadata.
 The Agent derives a bank from the authenticated user and calls Hindsight
 directly for recall and retention. During interactive preparation it keeps
 memory reads that finish before the shared deadline. Autonomous requests skip
-automatic memory injection. Hindsight owns the API images and database.
+automatic memory injection. Explicit memory tools report failed reads and
+writes to the Agent's [loop guard](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/tool-correctness.md).
+If an autonomous write loses its response, the reservation prevents a replay.
+Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.
 Before enabling memory, check the model for each Hindsight role against the
 selected gateway routes. The chart's default aliases for text and vision are
@@ -180,7 +201,8 @@ Choose the API according to the work:
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
 
 V1 discovers `/v1/commands` (an alias of `/v1/capabilities`) and executes
-`POST /v1/execute`. Prefer `argv` with staged files. Offline `check-*` and `lint-*`
+`POST /v1/execute`. The Agent's `list_commands` reports the lower of the
+service and Agent timeout limits. Prefer `argv` with staged files. Offline `check-*` and `lint-*`
 wrappers use image-owned settings and require dependencies to be staged; they
 do not install packages. Check `exitCode`, timeout and truncation fields to
 decide whether the work succeeded. The default isolated network also applies

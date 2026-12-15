@@ -1,18 +1,34 @@
 # Joint contract map
 
-Paths below each root are relative to its submodule. Verify against current
-code; this map locates evidence and does not override executable configuration.
+Paths are relative to each submodule. Check them against the current checkout.
 
-The model path is agent -> Switchyard -> provider. The execution/verification
-path is agent -> sandbox -> agent tool result -> model continuation. For the
-agent/sandbox ownership map, source paths, and focused validation, read
-[sandbox-contract.md](sandbox-contract.md) when that boundary is affected.
-The information path is context ingestion/storage/retriever services -> agent
-retrieval or MCP tool result -> model continuation through Switchyard. Read
-[context-contract.md](context-contract.md) for its ownership, source paths and
-validation. For the Agent's direct bank-scoped memory calls, follow the
-[Hindsight contract](hindsight-contract.md). When a configured provider URL
-resolves to a local serving release, follow the [Dynamo contract](dynamo-contract.md).
+## Follow a task through the Agent
+
+Start in `submodules/daedalus-agent`. Use the [Agent source map](../../../../submodules/daedalus-agent/docs/architecture.md#where-to-change-things)
+and [tool contracts](../../../../submodules/daedalus-agent/docs/tool-correctness.md)
+to find the code that ran. Compare the request, a tool-backed continuation
+and the final result. A direct model forward bypasses the Agent loop.
+
+| Stage | What to trace |
+| --- | --- |
+| Intake | Follow the actual caller through `frontend/server/chat/`, `frontend/server/compat/` or the autonomous worker. Check authenticated identity, requested model, approvals, history and job ownership against the backend request. |
+| Preparation | Compare the selected `backend/` workflow, runtime skills and `protocol/` with `builder/runtime/src/config.rs` and `preparation.rs`. Inspect what reaches the model. Look for duplicate instructions, omitted evidence, stale tool schemas and work that blocks the first useful turn. |
+| Decisions and actions | Follow `agent.rs`, `control.rs`, `authorization.rs` and the actual Rust or Python tool. Check argument validation, dependencies and scheduling. Count attempts across the Agent and its peers. A timeout after dispatch can leave the effect unknown. Check state before retrying a write. |
+| Continuation | Match every call ID to its result or error. Compare the original receipt with what survives `output.rs`, `context_management.rs` and `provider.rs`. Verify recovery of omitted details, citations and artifacts. Look for repeated reads, lost corrections and progress text accepted as completion. |
+| Delivery | Follow stream events through the worker, Redis finalization and the client, or check autonomous acceptance. Verify the requested result after reload or download. Exercise cancellation or interruption and check for duplicate actions, stale state and contradictory terminal outcomes. |
+
+For example, ask the Agent to compute a value from a known document and
+return a file. Compare the [retrieved passage](context-contract.md) and
+source ID with the input to [execution](sandbox-contract.md), then check
+the bytes the user can download. A correct tool receipt with a broken
+download points to a different owner than a calculation on stale input.
+
+The Agent calls those services and [Hindsight](hindsight-contract.md)
+directly. Context can orchestrate Hindsight deployment. Switchyard carries
+the model continuation. If a local target resolves to Dynamo, follow the
+[serving path](dynamo-contract.md) to its frontend and workers.
+
+## Model request and continuation
 
 | Concern | Agent: `submodules/daedalus-agent` | Gateway: `submodules/daedalus-switchyard` | Joint check |
 | --- | --- | --- | --- |

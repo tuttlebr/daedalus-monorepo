@@ -6,14 +6,15 @@ import importlib.util
 import io
 import json
 import os
-from pathlib import Path
 import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
+from summarize_runs import summarize
 
 spec = importlib.util.spec_from_file_location(
     "capture_runtime", Path(__file__).with_name("capture_runtime.py")
@@ -78,6 +79,89 @@ class CaptureTest(unittest.TestCase):
         manifest = json.loads((directory / "manifest.json").read_text())
         return code, directory, manifest, calls
 
+    def test_shared_checkout_keeps_raw_logs_in_private_user_state(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            home = Path(tmp) / "home"
+            shared = root / ".artifacts" / "daedalus-co-design"
+            shared.mkdir(parents=True)
+            shared.chmod(0o770)
+            with patch.object(Path, "home", return_value=home):
+                code, directory, _, _ = self.run_capture(root, [pod("switchyard-a")])
+            self.assertEqual(code, 0)
+            self.assertEqual(directory.parent, home / ".local/state/daedalus-co-design")
+            self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
+            self.assertFalse(list(shared.iterdir()))
+
+    def test_no_cluster_read_without_private_capture_storage(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for parent in (root / ".artifacts", root / ".local/state"):
+                shared = parent / "daedalus-co-design"
+                shared.mkdir(parents=True)
+                shared.chmod(0o770)
+            with patch.object(Path, "home", return_value=root), \
+                    patch.object(capture, "ROOT", root), \
+                    patch.object(capture, "command") as command, \
+                    patch.object(sys, "argv", ["capture", "--context", "fixture"]), \
+                    patch.object(os, "umask"), \
+                    self.assertRaisesRegex(RuntimeError, "private directory"):
+                capture.main()
+            command.assert_not_called()
+
+    def test_remapped_owner_uses_private_storage_even_with_restrictive_modes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "repo"
+            home = Path(tmp) / "home"
+            shared = root / ".artifacts" / "daedalus-co-design"
+            shared.mkdir(parents=True, mode=0o700)
+            original = Path.lstat
+
+            def remapped(path):
+                info = original(path)
+                if path == shared:
+                    return os.stat_result((*info[:4], info.st_uid + 1, *info[5:]))
+                return info
+
+            with patch.object(Path, "home", return_value=home), \
+                    patch.object(Path, "lstat", remapped):
+                code, directory, _, _ = self.run_capture(root, [pod("switchyard-a")])
+            self.assertEqual(code, 0)
+            self.assertEqual(directory.parent, home / ".local/state/daedalus-co-design")
+            self.assertFalse(list(shared.iterdir()))
+
+    def test_manifest_covers_parent_and_every_registered_submodule(self):
+        # Check the inventory even in CI checkouts with only public components.
+        paths = subprocess.check_output(
+            ["git", "config", "--file", capture.ROOT / ".gitmodules",
+             "--get-regexp", r"^submodule\..*\.path$"],
+            text=True,
+        )
+        registered = {line.split(maxsplit=1)[1] for line in paths.splitlines()}
+        with tempfile.TemporaryDirectory() as tmp:
+            code, _, manifest, _ = self.run_capture(Path(tmp), [pod("switchyard-a")])
+        self.assertEqual(code, 0)
+        self.assertEqual(set(manifest["source"]), {".", *registered})
+
+    def test_summary_flags_unrecognized_backend_replica_and_excludes_sidecars(self):
+        active = pod("daedalus-backend-first")
+        active["spec"]["containers"][0]["name"] = "backend"
+        renamed = pod("daedalus-backend-second")
+        events = b"".join(
+            b"2026-12-01T00:00:00Z " + json.dumps({
+                "span": {"run_id": "fixture"}, "fields": {"event": event, "outcome": "completed"}
+            }).encode() + b"\n"
+            for event in ("run_started", "run_finished")
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            code, directory, _, _ = self.run_capture(
+                Path(tmp), [active, renamed], prefix="daedalus-backend-", log=events
+            )
+            self.assertEqual(code, 0)
+            report = summarize(directory)
+        self.assertEqual(report["outcomes"], {"completed": 1})
+        self.assertEqual(report["coverage"]["backend_pods_without_matching_logs"], 1)
+
     def test_replicas_containers_previous_and_private_storage(self):
         with tempfile.TemporaryDirectory() as tmp:
             code, directory, manifest, calls = self.run_capture(
@@ -88,6 +172,7 @@ class CaptureTest(unittest.TestCase):
             logs = [c for c in calls if "logs" in c]
             self.assertEqual(len(logs), 5)
             self.assertEqual(sum("--previous=true" in c for c in logs), 1)
+            self.assertEqual(directory.parent, Path(tmp) / ".artifacts/daedalus-co-design")
             self.assertEqual(stat.S_IMODE(directory.stat().st_mode), 0o700)
             self.assertFalse((directory / "pod-discovery.stdout").exists())
             for file in directory.iterdir():

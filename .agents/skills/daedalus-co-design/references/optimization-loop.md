@@ -1,18 +1,38 @@
-# Agent-directed optimization
+# Improving the application across runs
 
-The coding agent owns experiment selection, implementation and iteration across
-the affected repositories. The classifier runner is one specialized tool. Use
-the existing application evaluators, builds and deployment entrypoints for other
-changes; don't build another general optimization framework before using them.
+Use the [review of every submodule](../SKILL.md#review-every-submodule-starting-with-the-agent)
+to choose what to improve first. The coding agent owns experiment selection,
+implementation and iteration. A single experiment isolates one cause, which
+can require edits across repositories. After each decision, revisit the
+remaining findings and continue with the next supported fix in scope.
+
+For a reproducible correctness defect, a failing regression and a passing
+replay through the Agent can establish the fix. For a performance claim,
+compare matched tasks at the same quality. Use the existing application
+evaluators, builds and deployment entrypoints. The classifier runner covers
+only one kind of experiment.
+
+If the user asks only to prepare an experiment, leave it runnable. Identify the
+builds, endpoints, credential paths, candidate mechanism, evaluator and
+rollout and rollback commands. A connectivity check alone leaves those choices open.
 
 ## Carry state between experiments
 
-Keep a compact ledger under the ignored parent `.artifacts/daedalus-co-design/`.
+Keep the ledger in the ignored parent `.artifacts/daedalus-co-design/ledger.md`.
 Record the objective, incumbent commits/configs/images, candidate diff, task-suite
 identity, evidence paths, verdict and next action. Include rejected hypotheses
 and why they failed. Resume this ledger on later invocations; verify the running
 incumbent before reusing a baseline. Never silently inherit an old candidate or
-compare measurements across changed services.
+compare measurements across changed services. Keep the last verified local
+candidate and the deployed baseline separate. If a build changed during a
+capture, split the evidence by build or repeat the baseline.
+
+After a retained change, measure the remaining failure or cost on that version.
+For example, once the Agent stops requesting a document twice, check whether
+it still sends duplicate passages to the model. A rejected change should narrow
+the next test. If removing a retry loses valid results, restore it and test
+whether the dependency deadline caused the retry. Repeat the original task
+against the accumulated fixes before closing the run.
 
 Choose the next experiment from evidence, including unsuccessful trials. A useful
 entry has enough information for another coding agent to act:
@@ -20,9 +40,9 @@ entry has enough information for another coding agent to act:
 | Field | Required content |
 | --- | --- |
 | Hypothesis | Suspected cause, predicted task-level effect and contrary result |
-| Scope | Owning files and consumers; one causal change |
+| Scope | Affected producers and consumers, with a link to the full submodule review |
 | Baseline | Build/config identity and representative task measurements |
-| Candidate | Exact patch or overlay and how it is exercised |
+| Candidate | Exact patch or overlay, affected docs and regression tests, and how to exercise it |
 | Evaluator | Frozen success assertions, repeated pairs and independent regressions |
 | Budget | Calls, wall time and stop conditions proportional to the experiment |
 | Verdict | Retain, reject or unresolved, with measured evidence |
@@ -204,3 +224,26 @@ from the first. Verify the answer independently and use the run ID to check
 successful tool receipts and one terminal outcome. For a streaming client,
 also check the final frame. Record whether the live model needed a correction
 and which failure turn the controlled replay supplied.
+
+## Verify a change to this skill
+
+Keep the shared source in the parent repository. The Claude discovery link
+already points there. Keep the Agent's runtime catalog and personal skill
+directories separate. For a change to the workflow, exercise a representative
+task in an isolated checkout and check that a review-only request stays
+read-only. For a helper, reproduce the failure with sanitized fixtures, add
+regression coverage and run the changed helper. Check referenced paths and
+commands against their owners. From the monorepo root, use Python 3.12 with
+the [development dependencies](../../../../requirements-dev.txt).
+
+```bash
+skill=.agents/skills/daedalus-co-design
+python3 -m unittest discover -s "$skill/scripts"
+validator="${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py"
+if test -f "$validator"; then python3 "$validator" "$skill"; fi
+git diff --check -- "$skill"
+```
+
+If a helper misgraded a candidate, correct the helper separately and rerun
+both versions. Keep the original evidence. Record the skill change, how it
+was checked and which future decision it affects in the private report.

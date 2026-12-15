@@ -29,6 +29,10 @@ and any other service it calls.
   execution is `POST /v1/execute`. Build requests from actual discovery, including
   limits and `missingCommands`. Source allowlists and installed binaries are
   distinct. A custom `allowedCommands` replaces chart defaults.
+- Have the model choose the timeout it saw in `list_commands`. Compare it
+  with the timeout in the execution POST. Test both a lower service maximum
+  and a lower Agent cap. An Agent rejection before dispatch leaves no
+  Sandbox execution event. Keep an over-limit request as a rejection control.
 - Prefer structured `argv` and `files`/`collect`. The outer `command` grammar
   reports `shellExpansions: false`; that does not remove interpreter semantics
   inside explicitly allowed Bash/Python scripts. Bubblewrap is the isolation

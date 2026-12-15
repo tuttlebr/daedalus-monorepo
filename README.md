@@ -154,11 +154,21 @@ and a returned result through the Agent. A retrieval change needs a known query
 and the expected source passage. See the integration guide's
 [development checks](docs/service-integration.md#develop-and-check-a-change).
 
+The [co-design workflow](.agents/skills/daedalus-co-design/SKILL.md) reviews
+each submodule, starting with how the Agent handles a task from request to
+delivery. The coding agent uses service logs to reproduce failures, fixes
+confirmed problems and updates the affected tests and docs. It repeats the
+task through the Agent and uses the result to choose the next fix. It can
+also correct its own guidance and checks. Request a read-only review to
+leave the code unchanged.
+
 Use local fixtures for code review. To tune routing on the cluster, select a
-route explicitly and compare quality and latency on the same tasks. The
-[co-design workflow](.agents/skills/daedalus-co-design/SKILL.md) stores raw
-logs and run reports in the ignored `.artifacts/daedalus-co-design/` directory.
-Follow Context's environment guard before accessing its cluster resources.
+route explicitly and compare quality and latency on the same tasks. Follow
+Context's environment guard before accessing cluster resources. Keep raw logs
+and run reports in the private directory the [collector](.agents/skills/daedalus-co-design/references/runtime-evidence.md)
+returns. It uses the ignored `.artifacts/daedalus-co-design/` directory when
+the checkout preserves owner-only access. On shared storage it can fall back
+to `~/.local/state/daedalus-co-design/`.
 
 Keep changes and commits in their owning repositories. Preserve unrelated work;
 advance parent gitlinks only to intended, available commits when requested.
