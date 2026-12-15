@@ -1,6 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back to the model through Switchyard. All four generation tiers use the same local Dynamo frontend.
+On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` and `high` requests to hosted providers and keeps `low` and `instant` on the local Dynamo frontend.
 
 ## System overview
 
@@ -18,7 +18,9 @@ flowchart TD
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
-    router -->|generation requests| model["Dynamo frontend and vLLM · daedalus-dynamo"]
+    router -->|max| baseten["Baseten"]
+    router -->|high| fireworks["Fireworks"]
+    router -->|low and instant| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
     python -->|render or collect staged HTML, stage downloads| sandbox
@@ -58,7 +60,9 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 ```mermaid
 flowchart TD
     router["Switchyard"] -->|automatic classification| judge["Decision API · NVIDIA GB10"]
-    router -->|max uses the base model, other tiers use Codex| front
+    router -->|max| baseten["Baseten · Muse Spark Open"]
+    router -->|high and default| fireworks["Fireworks · Inkling 2 Small"]
+    router -->|low and instant| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
@@ -73,7 +77,11 @@ flowchart TD
     end
 ```
 
-Switchyard sends automatic classification requests to the Decision API, which serves `baselabs/elephant-1` on the GB10 in `daedalus-06`. All four [local targets](../submodules/daedalus-switchyard/config/llms/local.toml) call the Dynamo frontend Service directly. The `max` target uses `thinkingmachines/Inkling-2-Mini`. The `high`, `low` and `instant` targets use `inkling-codex` with Inkling reasoning efforts `high`, `medium` and `low`, respectively. The inference Gateway sends model listings to the catalog and routes both model IDs to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Switchyard sends each new automatic task to the Decision API, which serves `baselabs/elephant-1` on the GB10 in `daedalus-06`. The Agent carries the selected tier across tool calls. Explicit aliases such as `daedalus/low` bypass classification. An unavailable or uncertain decision selects `high`, so automatic routing can send tool definitions and results to a hosted provider. [Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
+
+All four [blended targets](../submodules/daedalus-switchyard/config/llms/blended.toml) use streaming Responses. Baseten serves `meta-models/muse-spark-open` for `max`. Fireworks serves `accounts/fireworks/models/inkling-2-small` with high reasoning effort for `high`. Switchyard adds explicit types to the function parameter schemas that Fireworks requires.
+
+Both local tiers call the Dynamo frontend Service directly with `thinkingmachines/Inkling-2-Mini`. The profile requests `xhigh` effort for `low` and `minimal` for `instant` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 

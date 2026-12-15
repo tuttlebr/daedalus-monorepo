@@ -1541,6 +1541,24 @@ reads with a duplicate observation, missing evidence and an attempted write.
 A completed HTTP response alone cannot establish that a correction preserved
 the user's work.
 
+## L068. Check the tool schema and the first reasoning part separately
+
+On December 15, 2026, Elephant selected `high` and the Fireworks Responses
+endpoint rejected the Agent's single-query or batch-query tool schema. A
+simple tool round trip passed. Switchyard `a9f4b67` made non-null checks and
+required-only branches explicit only for Chat. Exercise the outgoing
+`tools[].parameters` on Responses with the two branches and keep both
+exclusions. The [gateway regression](../../../../submodules/daedalus-switchyard/tests/test_stream_contract.py)
+checks both caller formats and an unaffected provider.
+
+After the HTTP 400 was fixed, a full-catalog request still failed twice after
+HTTP 200. The Agent treated a `reasoning_text` content part as a message in a
+slot already occupied by a reasoning item. Replay the added and done parts
+around an interleaved visible answer. The [Agent accumulator](../../../../submodules/daedalus-agent/builder/runtime/src/provider/responses.rs)
+must keep reasoning private and accept the completed message. With both
+fixes the same task completed on the first model call. Recheck both boundaries
+when a provider changes transport or event shape.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
