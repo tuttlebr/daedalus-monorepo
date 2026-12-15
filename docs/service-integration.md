@@ -80,9 +80,11 @@ Deploy the gateway image, classifier fragment and decision checkpoint together.
 Elephant, Groundhog and Bison have separate fragments for custom profiles.
 
 `config/routing/four-category.toml` defines the shared category policy.
-The files in `config/llms/` define provider clients and targets. The blended
-profile uses several providers. Read each composed target's model and
-`extra_body` for the reasoning settings sent upstream.
+The files in `config/llms/` define provider clients and targets. The
+[blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
+uses Baseten for `high` and `max` and local Dynamo for `low` and `instant`.
+Both hosted tiers use Muse Spark Open. Only `high` sets an explicit reasoning
+effort. The gateway needs `BASETEN_API_KEY` for this profile.
 
 An automatic task uses the separately deployed decision service for its initial
 choice. Tool continuations reuse the target and skip the judge. Classification
@@ -259,6 +261,7 @@ Use the last successful step to narrow a problem before changing configuration:
 | Symptom | Start with |
 | --- | --- |
 | Chat is queued but never reaches the backend | Frontend admission, Redis queue and stream-worker logs |
+| Classification finishes but no model event arrives | Join `model_call_started` to Switchyard by correlation ID. Check the selected provider and compare the effective `DAEDALUS_LLM_TIMEOUT` with the Agent's 30-minute run deadline. Stream keepalives can continue while the provider is silent. |
 | Backend is ready but model calls fail | Effective model URL, API type, alias and gateway/provider credentials |
 | Explicit aliases work but automatic routing always falls back | Decision-service discovery, tokenizer and classifier deadline |
 | A direct gateway client expects JSON but receives events | Consume SSE, or use the Agent compatibility API's non-streaming run response |

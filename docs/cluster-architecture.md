@@ -1,6 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` and `high` requests to hosted providers and keeps `low` and `instant` on the local Dynamo frontend.
+On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` and `high` requests to Baseten and keeps `low` and `instant` on the local Dynamo frontend.
 
 ## System overview
 
@@ -19,8 +19,7 @@ flowchart TD
         agent -->|loopback| python["Python leaf tools"]
     end
     router -->|automatic classification| judge["Decision API · Nemotron 3.5 Decision"]
-    router -->|max| baseten["Baseten"]
-    router -->|high| fireworks["Fireworks"]
+    router -->|max and high| baseten["Baseten"]
     router -->|low and instant| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
@@ -67,8 +66,7 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 flowchart TD
     router["Switchyard"] -->|automatic classification| judge["Decision API · SGLang · Nemotron 3.5 Decision 8B NVFP4 · GB10"]
     judge -->|load checkpoint| decisionCache[("Retained local model cache")]
-    router -->|max| baseten["Baseten · Muse Spark Open"]
-    router -->|high and default| fireworks["Fireworks · Inkling 2 Small"]
+    router -->|max and high| baseten["Baseten · Muse Spark Open"]
     router -->|low and instant| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
@@ -97,7 +95,7 @@ classifier failures select `high` on the automatic route. That route can send
 images, tool definitions and results to a hosted provider.
 [Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
 
-All four [blended targets](../submodules/daedalus-switchyard/config/llms/blended.toml) use streaming Responses. Baseten serves `meta-models/muse-spark-open` for `max`. Fireworks serves `accounts/fireworks/models/inkling-2-small` with high reasoning effort for `high`. Switchyard adds explicit types to the function parameter schemas that Fireworks requires.
+All four [blended targets](../submodules/daedalus-switchyard/config/llms/blended.toml) use streaming Responses. Baseten serves `meta-models/muse-spark-open` for both hosted tiers. Switchyard requests high reasoning effort for `high` and leaves the effort at the model default for `max`.
 
 Both local tiers call the Dynamo frontend Service directly with `thinkingmachines/Inkling-2-Mini`. The profile requests `xhigh` effort for `low` and `minimal` for `instant` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 

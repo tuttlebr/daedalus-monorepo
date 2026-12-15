@@ -1627,6 +1627,21 @@ also passed across all four profiles when every adapter missed a nested
 RPC failure. An `isError` field inside the document's structured content
 must leave the outer result successful.
 
+## L070. Compare model inactivity with the remaining run time
+
+On December 15, 2026 UTC, Agent `d30a9289` waited 3,600 seconds for model
+activity inside a 1,800-second run. Switchyard `86f5912` classified the
+request in under a second. No model event or tool call followed. Both a
+direct and a routed synthetic request timed out before headers. These
+observations locate the wait but cannot establish the provider's cause.
+
+With the same binaries and a silent fixture, a 60-second inactivity timer
+and one retry recovered a tool result once. Two silent attempts returned a
+terminal error after about 121 seconds. [Trace the first event](runtime-evidence.md#trace-a-chat-with-no-first-model-event)
+and repeat the check when a workflow, pod override, gateway deadline or
+retry budget changes. A successful retry on a fixture does not establish
+that a hosted service has recovered.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

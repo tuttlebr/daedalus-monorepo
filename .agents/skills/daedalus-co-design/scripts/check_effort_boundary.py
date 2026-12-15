@@ -254,6 +254,17 @@ def check(agent_binary, gateway_binary, routes_path):
             elif self.path in ("/v1/chat/completions", "/v1/responses"):
                 state["providers"].append(body)
                 state["call_ids"].append(self.headers.get("x-request-id"))
+                if state["mode"] == "silent_start":
+                    # Accept the request but withhold headers until the Agent
+                    # cancels it. The next attempt gets a normal tool round.
+                    state["mode"] = "normal"
+                    self.connection.settimeout(12)
+                    try:
+                        self.connection.recv(1)
+                    except (TimeoutError, ConnectionResetError):
+                        pass
+                    self.close_connection = True
+                    return
                 if state["mode"] == "persistent_failure":
                     self.send_error(503)
                     return
@@ -331,6 +342,7 @@ def check(agent_binary, gateway_binary, routes_path):
                         "api_type": "responses",
                         "api_key": "synthetic",
                         "max_retries": AGENT_RETRIES,
+                        "request_timeout": 5,
                     }
                 },
                 "workflow": {
@@ -397,6 +409,7 @@ def check(agent_binary, gateway_binary, routes_path):
                         *[(None, "classify_" + level) for level in ("instant", "high", "max")],
                         *[(level, "normal") for level in model_routes],
                         (None, "timeout"),
+                        (None, "silent_start"),
                         ("low", "upstream_failure"),
                         ("low", "midstream_abort"),
                         ("low", "persistent_failure"),
@@ -419,6 +432,8 @@ def check(agent_binary, gateway_binary, routes_path):
                     ]
                     for index, (profile, mode) in enumerate(cases):
                         choice = mode.removeprefix("classify_") if mode.startswith("classify_") else "low"
+                        if mode == "silent_start":
+                            choice = "high"
                         state.update(providers=[], call_ids=[], judges=0, mode=mode, choice=choice)
                         body = {
                             "stream": True,
@@ -490,7 +505,7 @@ def check(agent_binary, gateway_binary, routes_path):
                             assert (
                                 text.count("Function Start: current_datetime_tool") == 1
                             ), text
-                            failed = mode in ("upstream_failure", "midstream_abort")
+                            failed = mode in ("upstream_failure", "midstream_abort", "silent_start")
                             assert len(state["providers"]) == (3 if failed else 2), (
                                 profile,
                                 mode,
@@ -509,11 +524,16 @@ def check(agent_binary, gateway_binary, routes_path):
                                 assert effort(payload) == effort(
                                     config["targets"][target]["extra_body"]
                                 )
-                            auto_classifications = 1 if task_routing else 2
+                            auto_classifications = 1 if task_routing else 2 + int(mode == "silent_start")
                             assert state["judges"] == (auto_classifications if profile is None else 0), state
                             assert tool_results(state["providers"][-1]) == ["call_clock"], (
                                 state["providers"][-1]
                             )
+                        if mode == "silent_start":
+                            assert len(logged(
+                                "model_retry_scheduled", f"fixture-{index}",
+                                '"error_kind":"inactivity_timeout"', '"received_item":false',
+                            )) == 1, logged("model_retry_scheduled", f"fixture-{index}")
                         if mode == "midstream_abort":
                             # The gateway reports the lost upstream connection as
                             # an in-stream error; the agent retries only its

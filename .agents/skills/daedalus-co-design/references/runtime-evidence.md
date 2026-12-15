@@ -149,6 +149,23 @@ the actual consumer. After an authorized rollout, check the same signals in
 fresh logs alongside the task result. Record unmatched attempts and partial
 coverage. A quiet window cannot establish that a defect is fixed.
 
+### Trace a chat with no first model event
+
+Inspect partial runs as well as paired failures. Join the worker job to
+`run_started` and the first `model_call_started` to Switchyard by
+`correlation_id`. Check for a decision or reused target, an HTTP status,
+`model_first_event`, retries and tool starts. A cancellation recorded as
+HTTP 499 at the run deadline can follow a long upstream wait. Compare a
+working route in the same window. A worker reporting a busy lease and SSE
+keepalive comments can both occur during one silent attempt.
+
+Compare the logged `timeout_seconds` with the whole-run deadline and
+the effective retry count, including pod overrides of imported settings.
+The [boundary check](../scripts/check_effort_boundary.py) uses a short
+inactivity timeout for its `silent_start` fixture. Replay actual deployment
+values separately. Check that a retry can finish the tool round once and
+that persistent silence ends with a terminal error.
+
 ### Trace a chat that ends on a progress update
 
 Find the backend run ID for the reported chat. The compatibility API returns
