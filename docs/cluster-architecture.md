@@ -27,7 +27,7 @@ flowchart TD
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
     python -->|render or collect staged HTML, stage downloads| sandbox
     python -->|signed browser actions| browser["WebKit browser worker · llm-sandbox"]
-    browser -->|HTTP and HTTPS via local proxy| public["Public websites"]
+    browser -->|HTTP and HTTPS via local proxy| public["Public websites and identity providers"]
     browser -->|controls, text and requested frames| python
     python -->|viewport screenshot and question| vision["Configured vision model"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
@@ -68,7 +68,9 @@ The workflow registers Bubblewrap for synchronous commands in a pod-local worksp
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps one WebKit tab per chat. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
-[Website sign-in](service-integration.md#sign-in-from-chat) goes directly from the frontend through the Agent API to the browser worker. The frontend checks who owns the chat. The worker returns the open tab's HTTPS origin and a one-time public key. Chat encrypts the credentials with that key. The worker decrypts them and submits the form to the confirmed origin. Only the follow-up message enters the chat queue. The agent can then read the signed-in page.
+[Website sign-in](service-integration.md#sign-in-from-chat) goes directly from the frontend through the Agent API to the browser worker. The frontend checks who owns the chat. Each time the dialog opens, the worker checks the current form and returns its HTTPS origin and a fresh public key. Chat encrypts the credentials with that key. Only the follow-up message enters the chat queue.
+
+The worker submits standard forms directly to the confirmed origin. For supported JavaScript forms, Chat asks for consent on every attempt. The worker fills the site's form, so its scripts and identity provider can receive the credentials. The worker then discards the login document and opens the site's home page in a clean WebKit context with the site's cookies. The agent can read the resulting page.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 

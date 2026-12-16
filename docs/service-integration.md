@@ -250,9 +250,14 @@ Use HTTPS for Chat. No user password belongs in deployment configuration.
 
 Ask the agent to open the site's HTTPS login page. Select **Website sign-in**
 beside the message box and check the displayed origin. Chat sends the
-encrypted form outside the model request and chat queue. The worker submits
-it once to that origin using the tab's cookies. Chat then asks the agent
-to check the signed-in page. A completed submission alone cannot confirm
+encrypted form outside the model request and chat queue. The worker posts
+standard forms directly to that origin. For supported JavaScript forms,
+Chat asks for permission to let the site's scripts and identity provider
+receive the credentials. The worker keeps cookies and discards the login
+document before the agent resumes. Each attempt requires fresh consent for
+this mode. Reopen the dialog after switching sites. **Check again** reads
+the current page without resubmitting the form. After submission Chat asks
+the agent to check the signed-in page. A completed submission alone cannot confirm
 access. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)
 
 An older worker rejects the private operations and an older Agent lacks

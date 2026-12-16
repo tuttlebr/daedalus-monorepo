@@ -1570,6 +1570,10 @@ cookie on a protected GET after the form POST and verify an action from the
 same Chat tab. An intercepted WebKit route can omit cookies in its request
 headers. A local HTTPS server can check what arrived. Use disposable fields
 and check that neither the model nor the saved conversation received them.
+If repeated attempts show the same error, compare the preparation responses
+and the latest browser result. A missing tab, an unopened popup and an
+unsupported form can look identical in Chat. Check two keys on the same
+form, switch origins and return to the original site.
 
 ## L067. Check that correcting a note preserves the work
 

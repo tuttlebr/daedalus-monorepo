@@ -101,6 +101,11 @@ origin, session cookies on the following GET and a protected action through
 the Agent. A form receipt cannot prove a login. Check the model input and
 saved chat for accidental disclosure. Reject an expired or changed form and
 a different conversation. Keep sign-in operations out of the model schema.
+Reopen twice on one site, then switch sites in the same conversation.
+Check for a fresh key, the current origin and empty fields. Include a
+scripted popup with a separate identity service. Verify per-attempt consent
+and that only cookies survive the site's login document. A visible password
+field alone cannot establish that the key icon will work.
 
 Check the Agent's tool receipts as well as the answer. The offline
 `render-html` test cannot establish live browser access.
