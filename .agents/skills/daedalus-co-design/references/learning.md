@@ -1589,6 +1589,12 @@ owner. Test a verification step through both relays with a disposable
 HTTPS site. Check access after the user returns control, including a
 hide and reconnect between submission and verification.
 
+A password mask can hide whether input reached the page. Separate the
+worker's field comparison from the site's sign-in result. A visual mask,
+an enabled submit button and a generic error after submission cannot
+establish what value was in the field. Report only the comparison outcome
+inside the encrypted view.
+
 ## L067. Check that correcting a note preserves the work
 
 Verified on December 14, 2026 UTC with isolated services, disposable Redis

@@ -111,6 +111,9 @@ For private view, test a late verification prompt, a page that keeps the
 password field open and manual entry from the start. Check that normal
 browser actions fail while the user controls the tab. Reopen the dialog,
 reject a stale frame and confirm that discard sends no chat message.
+Use a disposable password to check the field before and after filling.
+The private image must stay masked. Verify that Chat distinguishes a match
+from a delayed clear or a shortened value. Keep the dot count constant.
 After handoff verify a protected action and check that neither the login
 document nor the code appears in a model request or saved chat.
 

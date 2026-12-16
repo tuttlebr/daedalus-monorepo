@@ -70,7 +70,7 @@ For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus
 
 [Website sign-in](service-integration.md#sign-in-from-chat) goes directly from the frontend through the Agent API to the browser worker. The frontend checks who owns the chat. For a supported form the worker returns its HTTPS origin and a fresh public key. Chat encrypts the credentials with that key.
 
-The same route carries encrypted private controls and page images. When the owner takes control or a scripted sign-in needs another step, the worker blocks agent access to the tab. The owner can reconnect, discard the tab or return control on the original site. On handoff, the worker opens a clean tab with that site's cookies. Only the follow-up message enters the chat queue.
+The same route carries encrypted private controls and page images. The worker masks password fields and reports whether a field kept the supplied value inside the encrypted response. When the owner takes control or a scripted sign-in needs another step, the worker blocks agent access to the tab. The owner can reconnect, discard the tab or return control on the original site. On handoff, the worker opens a clean tab with matching cookies for the original site. It drops the private document and its local and session storage. Only the follow-up message enters the chat queue.
 
 The worker submits standard forms directly to the confirmed origin. For supported JavaScript forms, Chat asks for consent on every attempt. The worker fills the site's form, so its scripts and identity provider can receive the credentials. After a completed scripted sign-in the worker uses the same clean-tab handoff. The agent can read the resulting page.
 
