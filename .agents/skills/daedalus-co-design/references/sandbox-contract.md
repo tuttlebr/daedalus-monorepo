@@ -107,6 +107,13 @@ scripted popup with a separate identity service. Verify per-attempt consent
 and that only cookies survive the site's login document. A visible password
 field alone cannot establish that the key icon will work.
 
+For private view, test a late verification prompt, a page that keeps the
+password field open and manual entry from the start. Check that normal
+browser actions fail while the user controls the tab. Reopen the dialog,
+reject a stale frame and confirm that discard sends no chat message.
+After handoff verify a protected action and check that neither the login
+document nor the code appears in a model request or saved chat.
+
 Check the Agent's tool receipts as well as the answer. The offline
 `render-html` test cannot establish live browser access.
 

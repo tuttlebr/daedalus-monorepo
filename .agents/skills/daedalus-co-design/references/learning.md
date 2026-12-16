@@ -1582,6 +1582,13 @@ prompt. A submission receipt followed by a loading page with a login
 button leaves access unconfirmed. Check the worker's `site_sign_in_wait`
 timing and the next browser observation before attributing the failure.
 
+A quiet network and a visible password field leave the cause unknown.
+Closing the tab at that point loses the site's explanation and makes a
+second check report a missing tab. Keep that document isolated for the
+owner. Test a verification step through both relays with a disposable
+HTTPS site. Check access after the user returns control, including a
+hide and reconnect between submission and verification.
+
 ## L067. Check that correcting a note preserves the work
 
 Verified on December 14, 2026 UTC with isolated services, disposable Redis

@@ -257,9 +257,18 @@ receive the credentials. Each attempt requires fresh consent for this mode.
 Allow 10 to 15 seconds for the site to finish after the click. The worker
 keeps the site's cookies and discards the login document before the agent
 resumes. Reopen the dialog after switching sites. **Check again** reads
-the current page without resubmitting the form. After submission Chat asks
-the agent to check the signed-in page. A completed submission alone cannot confirm
-access. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)
+the current page without resubmitting the form.
+
+Choose **Open private view** before submitting or if the form stays open.
+The worker blocks agent access to that tab. Check the displayed site,
+click a field and use **Fill selected field** to enter text or a code.
+The site's scripts and sign-in provider can read your input. **Refresh**
+updates the view. **Hide** keeps the agent paused. Reopen the key in the
+same chat within five minutes to resume. **Discard tab** ends the session.
+
+On the original site, choose **Return to agent** to share its cookies with
+a clean tab. After handoff or automatic submission, Chat asks the agent to
+check access before continuing. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)
 
 An older worker rejects the private operations and an older Agent lacks
 the dialog or relay. Ordinary browser actions still work. Restore the Agent
