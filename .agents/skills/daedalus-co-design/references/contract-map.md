@@ -17,6 +17,14 @@ and the final result. A direct model forward bypasses the Agent loop.
 | Continuation | Match every call ID to its result or error. Compare the original receipt with what survives `output.rs`, `context_management.rs` and `provider.rs`. Verify recovery of omitted details, citations and artifacts. Look for repeated reads, lost corrections and progress text accepted as completion. |
 | Delivery | Follow stream events through the worker, Redis finalization and the client, or check autonomous acceptance. Verify the requested result after reload or download. Exercise cancellation or interruption and check for duplicate actions, stale state and contradictory terminal outcomes. |
 
+For [scheduled work](../../../../submodules/daedalus-agent/docs/autonomy.md#personal-scheduling),
+trace the signed-in account through the chart and the worker's actual
+dispatch loop. Test two logins with one busy and the other's browser closed.
+Check the planner's request, saved rule, user permission, tool receipt and
+notice on return. Revoke during preparation and interrupt after dispatch.
+Verify [recovery and delivery](learning.md#l072-test-which-account-the-worker-actually-serves)
+with and without another due task.
+
 For example, ask the Agent to compute a value from a known document and
 return a file. Compare the [retrieved passage](context-contract.md) and
 source ID with the input to [execution](sandbox-contract.md), then check

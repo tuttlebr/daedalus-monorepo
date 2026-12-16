@@ -1659,6 +1659,22 @@ supports `--check-policy` for the shared rubric. Its single-message inputs
 omit Agent instructions and tools. Repeat affected cases through the built
 Agent and verify which model actually answered.
 
+## L072. Test which account the worker actually serves
+
+Agent `78faa08` kept separate Redis state for each login, but the worker
+polled one account. A second login could save a valid rule that never ran.
+Hold the primary request open, activate a second account and look for its
+own tool receipt. Include a saved rule with no permission and an imported
+rule outside the allowed list. Check the private planner's catalog before
+the model call as well as the worker's decision at dispatch.
+
+A restart can turn an interrupted action into a verification hold with no
+new work to dispatch. An open Chat tab needs a notification after that
+transaction commits. Test a second idle poll for duplicate notifications
+and reconnect a client that missed the first one. Finally, run more checks
+than the history limit and check that a weekly task still has its short
+result. A retained note alone cannot support a new full-run discussion.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

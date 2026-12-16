@@ -127,6 +127,15 @@ that note while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
 
+For [personal schedules](../submodules/daedalus-agent/docs/autonomy.md#personal-scheduling),
+the Agent chart assigns logins and tool lists. The signed-in user enables
+their custom tasks separately. Verify that the private planner sees the
+restricted catalog and that the worker enforces it for imported tasks too.
+Use the second login with the browser closed, then reopen Chat and check
+the notice, saved result and acknowledgement. The primary account keeps its
+own built-in schedule. Route selection and memory retention grant no permission
+to run background work.
+
 ## Connect the information layer
 
 Each Context service has its own API. Generate their settings from the Context root.

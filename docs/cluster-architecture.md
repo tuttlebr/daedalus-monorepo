@@ -9,11 +9,12 @@ flowchart TD
     client["Browser"] --> edge["NGINX · NodePort"]
     subgraph app["Application · daedalus"]
         edge --> web["Next.js frontend and WebSocket server"]
-        web -->|enqueue| redis[("Redis · jobs, leases and chat state")]
+        web <-->|chat jobs and task status| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
         stream -->|persist output| redis
-        auto["Python autonomous worker"] --> agent
+        auto["Python autonomous worker"] -->|scheduled request| agent
+        auto -->|leases and results| redis
         agent -->|request or continuation with tool results| router["Switchyard"]
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
@@ -34,6 +35,14 @@ flowchart TD
 ```
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md)
+
+The autonomous worker runs the primary account's schedule while the browser
+is closed. It holds a per-account Redis lease and saves the outcome before
+publishing a status update. Chat uses that signal to fetch counts of custom
+tasks that need verification and changes to results the signed-in user follows.
+The reference deployment assigns only the primary account. The chart also
+supports [personal scheduling](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#personal-scheduling)
+for additional logins with operator-selected tools and individual consent.
 
 When a user asks for advice and the model chooses tools automatically, the
 Rust Agent can ask it to reconsider a lookup before contacting the service.
