@@ -253,9 +253,10 @@ beside the message box and check the displayed origin. Chat sends the
 encrypted form outside the model request and chat queue. The worker posts
 standard forms directly to that origin. For supported JavaScript forms,
 Chat asks for permission to let the site's scripts and identity provider
-receive the credentials. The worker keeps cookies and discards the login
-document before the agent resumes. Each attempt requires fresh consent for
-this mode. Reopen the dialog after switching sites. **Check again** reads
+receive the credentials. Each attempt requires fresh consent for this mode.
+Allow 10 to 15 seconds for the site to finish after the click. The worker
+keeps the site's cookies and discards the login document before the agent
+resumes. Reopen the dialog after switching sites. **Check again** reads
 the current page without resubmitting the form. After submission Chat asks
 the agent to check the signed-in page. A completed submission alone cannot confirm
 access. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)

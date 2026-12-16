@@ -1575,6 +1575,13 @@ and the latest browser result. A missing tab, an unopened popup and an
 unsupported form can look identical in Chat. Check two keys on the same
 form, switch origins and return to the original site.
 
+A login popup can close before a site finishes authenticating. Hide the
+test form immediately and delay the session response for several seconds.
+Compare the protected result with a late rejection and a verification
+prompt. A submission receipt followed by a loading page with a login
+button leaves access unconfirmed. Check the worker's `site_sign_in_wait`
+timing and the next browser observation before attributing the failure.
+
 ## L067. Check that correcting a note preserves the work
 
 Verified on December 14, 2026 UTC with isolated services, disposable Redis
