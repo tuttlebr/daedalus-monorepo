@@ -1642,6 +1642,23 @@ and repeat the check when a workflow, pod override, gateway deadline or
 retry budget changes. A successful retry on a fixture does not establish
 that a hosted service has recovered.
 
+## L071. Check routine work with the Agent's actual task wording
+
+An open request to explain a short Python expression selected `high` on
+Switchyard `d601aa2`. Asking for one sentence and the resulting list selected
+`low` through Agent `78faa08`. Exact-answer instructions can remove the route
+difference an experiment was meant to measure. Keep the original request and
+check the required facts in the evaluator. Include an exact-format control.
+
+In a separate draft, the cheaper model included all the requested facts in
+an email but called the clock unnecessarily. Count unexpected tools and
+check for added commitments. Compare the winning score with the serving
+target too. A winning `max` can fall back to `high` at the probability gate.
+The [judge probe](../../../../submodules/daedalus-switchyard/scripts/test_decision_judge.py)
+supports `--check-policy` for the shared rubric. Its single-message inputs
+omit Agent instructions and tools. Repeat affected cases through the built
+Agent and verify which model actually answered.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

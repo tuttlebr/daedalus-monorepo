@@ -79,12 +79,15 @@ counts the trained decision prompt and verifies the scored token count.
 Deploy the gateway image, classifier fragment and decision checkpoint together.
 Elephant, Groundhog and Bison have separate fragments for custom profiles.
 
-`config/routing/four-category.toml` defines the shared category policy.
-The files in `config/llms/` define provider clients and targets. The
-[blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
-uses Baseten for `high` and `max` and local Dynamo for `low` and `instant`.
-Both hosted tiers use Muse Spark Open. Only `high` sets an explicit reasoning
-effort. The gateway needs `BASETEN_API_KEY` for this profile.
+The [shared policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
+reserves `instant` for trivial answers. Routine lookups, summaries and small
+edits use `low`. Work that needs judgment across sources or constraints uses
+`high`. Exceptional reasoning and high-impact decisions use `max`.
+The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
+keeps `low` and `instant` on local Dynamo. Check the selected profile for the
+hosted clients, model IDs and reasoning settings. The
+[routing checks](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md#check-a-routing-change)
+cover category choices and describe how to check the same tasks through the Agent.
 
 An automatic task uses the separately deployed decision service for its initial
 choice. Tool continuations reuse the target and skip the judge. Classification
