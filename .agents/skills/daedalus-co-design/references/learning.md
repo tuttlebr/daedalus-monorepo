@@ -1565,6 +1565,12 @@ empty while an iframe displays a working form.
 Verify that a control reference opens the form and that the returned row
 matches the query. A visible tab behind a dialog can still reject clicks.
 
+For a [website sign-in](sandbox-contract.md#live-browser-boundary), check the
+cookie on a protected GET after the form POST and verify an action from the
+same Chat tab. An intercepted WebKit route can omit cookies in its request
+headers. A local HTTPS server can check what arrived. Use disposable fields
+and check that neither the model nor the saved conversation received them.
+
 ## L067. Check that correcting a note preserves the work
 
 Verified on December 14, 2026 UTC with isolated services, disposable Redis

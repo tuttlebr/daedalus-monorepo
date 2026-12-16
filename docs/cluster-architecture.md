@@ -12,6 +12,7 @@ flowchart TD
         web <-->|chat jobs and task status| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
+        web -->|website sign-in| agent
         stream -->|persist output| redis
         auto["Python autonomous worker"] -->|scheduled request| agent
         auto -->|leases and results| redis
@@ -66,6 +67,8 @@ deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalu
 The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool asks Playwright to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps one WebKit tab per chat. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
+
+[Website sign-in](service-integration.md#sign-in-from-chat) goes directly from the frontend through the Agent API to the browser worker. The frontend checks who owns the chat. The worker returns the open tab's HTTPS origin and a one-time public key. Chat encrypts the credentials with that key. The worker decrypts them and submits the form to the confirmed origin. Only the follow-up message enters the chat queue. The agent can then read the signed-in page.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 

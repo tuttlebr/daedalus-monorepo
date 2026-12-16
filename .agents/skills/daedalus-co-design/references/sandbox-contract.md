@@ -94,6 +94,14 @@ v1 and the exploration runtime.
 Use `tests/browser.test.cjs` with `WEBKIT_TEST=1` inside the browser image as
 in `deploy/browser.sh`. In a joint check, change a page with a button, ask
 about the new pixels and confirm another conversation cannot observe the tab.
+
+For [website sign-in](../../../../docs/service-integration.md#sign-in-from-chat),
+exercise the Chat dialog with synthetic fields. Verify one POST to the approved
+origin, session cookies on the following GET and a protected action through
+the Agent. A form receipt cannot prove a login. Check the model input and
+saved chat for accidental disclosure. Reject an expired or changed form and
+a different conversation. Keep sign-in operations out of the model schema.
+
 Check the Agent's tool receipts as well as the answer. The offline
 `render-html` test cannot establish live browser access.
 

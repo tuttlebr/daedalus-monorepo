@@ -241,6 +241,25 @@ download link. Configure
 `DAEDALUS_ARTIFACT_PUBLISH_URL`, the internal credential and Agent object storage
 alongside the sandbox connection.
 
+### Sign in from Chat
+
+The interactive browser uses a separate worker. Install the [browser release](https://github.com/tuttlebr/daedalus-sandbox#interactive-browser)
+before updating the Agent backend, frontend and workflow together. Both
+services derive their browser signing key from the sandbox credential.
+Use HTTPS for Chat. No user password belongs in deployment configuration.
+
+Ask the agent to open the site's HTTPS login page. Select **Website sign-in**
+beside the message box and check the displayed origin. Chat sends the
+encrypted form outside the model request and chat queue. The worker submits
+it once to that origin using the tab's cookies. Chat then asks the agent
+to check the signed-in page. A completed submission alone cannot confirm
+access. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)
+
+An older worker rejects the private operations and an older Agent lacks
+the dialog or relay. Ordinary browser actions still work. Restore the Agent
+workflow and images together before rolling back the worker. Replacing the
+worker ends open tabs.
+
 ## Develop and check a change
 
 Start from the component that owns the behavior, then test its immediate consumer.
