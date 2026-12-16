@@ -117,13 +117,12 @@ from a delayed clear or a shortened value. Keep the dot count constant.
 After handoff verify a protected action and check that neither the login
 document nor the code appears in a model request or saved chat.
 
-For [local sharing](../../../../docs/service-integration.md#share-a-signed-in-tab),
-trace the Agent's `shared_tab.py` and Chat's `public/tab-share/`. Install
-the ZIP from the test deployment and invoke the toolbar on a second
-HTTPS site. Verify a protected action after one approval. Reject stale
-references, an action after revocation and access from a second chat.
-Use a marker in a hidden field and check that it stays out of model input.
-Check the sandbox separately after release.
+Start with no tab and open a public HTTPS page through the owner's dialog.
+Verify isolation before the first observation, rejection of private links
+and a fresh key on reconnect. Test both a direct POST and a scripted form
+that leads to a code prompt. Replace the field before filling and verify
+that no input reaches its replacement. Check that passive updates cannot
+keep an unattended session alive.
 
 Check the Agent's tool receipts as well as the answer. The offline
 `render-html` test cannot establish live browser access.

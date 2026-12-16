@@ -248,26 +248,35 @@ before updating the Agent backend, frontend and workflow together. Both
 services derive their browser signing key from the sandbox credential.
 Use HTTPS for Chat. No user password belongs in deployment configuration.
 
-Ask the agent to open the site's HTTPS login page. Select **Website sign-in**
-beside the message box and check the displayed origin. Chat sends the
-encrypted form outside the model request and chat queue. The worker posts
-standard forms directly to that origin. For supported JavaScript forms,
-Chat asks for permission to let the site's scripts and identity provider
-receive the credentials. Each attempt requires fresh consent for this mode.
-Allow 10 to 15 seconds for the site to finish after the click. The worker
-keeps the site's cookies and discards the login document before the agent
-resumes. Reopen the dialog after switching sites. **Check again** reads
-the current page without resubmitting the form.
+In an existing chat, ask the agent to open the HTTPS login page. Choose
+**Website sign-in** beside the message box. If the chat has no open tab,
+enter a public address such as `example.org/login`. Firefox opens it in the
+sandbox with the agent paused. Omit query parameters and private links.
 
-Choose **Open private view** before submitting or if the form stays open.
-The worker blocks agent access to that tab. Check the displayed site,
-click a field and use **Fill selected field** to enter text or a code.
-For passwords, select **Fill password**. Dots indicate a nonempty field.
-**Password filled** confirms the field kept the value you entered. Click
-the site's own button to sign in. Its scripts and sign-in provider can
-read your input. **Refresh** updates the view. **Hide** keeps the agent
-paused. Reopen the key in the same chat within five minutes to resume
-with the same cookies and page storage. **Discard tab** ends the session.
+Check the displayed origin and enter credentials only in the dialog.
+Chat sends the encrypted form outside the model request and chat queue.
+The worker posts standard forms directly to that origin. For supported
+JavaScript forms, Chat asks for permission on each attempt because the
+site's scripts and identity provider can receive the credentials.
+Allow 10 to 15 seconds for a scripted login. Reopen the dialog after
+switching sites. **Check again** reads the current page without repeating
+a submission.
+
+If a form stays open, the site requests a code or the worker cannot confirm
+a handoff, Chat opens the private view. You can also choose
+**Open private view** before submitting. The worker blocks agent access
+to the tab.
+
+Check the displayed address. The site's scripts and sign-in provider can
+read your input. Click the site's field, enter the value below the page
+and choose **Fill password** or **Fill code**. Dots indicate a nonempty
+field. **Password filled** confirms the field kept the value you entered.
+Click the site's own button to sign in. Use **Keyboard** for Tab or Enter.
+Chat checks for delayed changes. **Refresh** checks again.
+
+**Hide** keeps the agent paused. Reopen the key in the same chat within
+five minutes to resume with the same cookies and page storage.
+**Discard tab** ends the session.
 
 On the original site, choose **Return to agent**. The worker opens a
 clean tab with the cookies that match the original host. It preserves
@@ -280,26 +289,6 @@ An older worker rejects the private operations and an older Agent lacks
 the dialog or relay. Ordinary browser actions still work. Restore the Agent
 workflow and images together before rolling back the worker. Replacing the
 worker ends open tabs.
-
-### Share a signed-in tab
-
-To use a session on your computer, open **Share browser tab** beside the
-Chat message box. Expand **Install Daedalus Tab Share** to download the
-extension for this Chat address. Follow the [browser setup instructions](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#share-a-signed-in-tab).
-Use the same desktop browser profile for the site and Chat. Sign in first.
-
-In an existing chat, select **Connect this chat**. Switch to the account
-page and open the toolbar extension within two minutes. Check the site and
-Chat addresses before selecting **Share this tab**. Ask the agent to use the
-shared tab. It can read visible text and scroll. Review each click or search
-in Chat. Only share pages whose contents you are comfortable sending to
-the model. **Stop sharing** leaves the page open.
-
-The frontend checks ownership on every request. The Python tool process
-holds the current references and delivers each command once. Keep the
-relay and browser tool in the same process. Changing chats or origins,
-closing the tab or restarting the backend ends the share. Access expires
-after 15 minutes. No new service, ingress or browser worker is required.
 
 ## Develop and check a change
 

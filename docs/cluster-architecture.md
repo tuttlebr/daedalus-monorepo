@@ -12,7 +12,7 @@ flowchart TD
         web <-->|chat jobs and task status| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
-        web <-->|website sign-in, private view and tab sharing| agent
+        web <-->|website sign-in and private view| agent
         stream -->|persist output| redis
         auto["Python autonomous worker"] -->|scheduled request| agent
         auto -->|leases and results| redis
@@ -68,13 +68,11 @@ The workflow registers Bubblewrap for synchronous commands in a pod-local worksp
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps one Firefox tab per chat by default. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
-[Website sign-in](service-integration.md#sign-in-from-chat) goes directly from the frontend through the Agent API to the browser worker. The frontend checks who owns the chat. For a supported form the worker returns its HTTPS origin and a fresh public key. Chat encrypts the credentials with that key.
+[Website sign-in](service-integration.md#sign-in-from-chat) goes from Chat through the Agent API to Firefox in the sandbox. The frontend verifies chat ownership on every request. The owner can use the open tab or enter a public HTTPS address if there is no tab. In the latter case, the worker locks the new tab before navigation.
 
-The same route carries encrypted private controls and page images. The worker masks password fields and reports whether a field kept the supplied value inside the encrypted response. When the owner takes control or a scripted sign-in needs another step, the worker blocks agent access to the tab. The owner can reconnect, discard the tab or return control on the original site. On handoff, the worker opens a clean tab with matching cookies for the original site. It drops the private document and its local and session storage. Only the follow-up message enters the chat queue.
+For supported forms, Chat encrypts the credentials with a fresh key from the worker and binds them to the displayed origin. The worker submits standard forms directly to that origin. JavaScript forms need consent on each attempt because the site's scripts and sign-in provider can receive the credentials.
 
-The worker submits standard forms directly to the confirmed origin. For supported JavaScript forms, Chat asks for consent on every attempt. The worker fills the site's form, so its scripts and identity provider can receive the credentials. After a completed scripted sign-in the worker uses the same clean-tab handoff. The agent can read the resulting page.
-
-With [local tab sharing](service-integration.md#share-a-signed-in-tab), the user grants access from the toolbar of their desktop browser. Chat polls the Agent API for actions. The Python browser tool keeps one pending action in memory for the authenticated user and conversation. The extension reads page text or acts on a current control in the chosen tab. Chat asks for approval before each click or search. The model receives page text and control labels. Cookies and form values stay in the local browser. The sandbox worker handles ordinary browsing when the share ends.
+The worker blocks agent access while the owner controls the tab or a login needs another step. Private commands and masked page images travel encrypted through the same API. The owner can reconnect, discard the tab or return control on the original site. After a private handoff or a completed scripted login, the worker opens a clean tab with matching cookies. It drops the login document and its local and session storage. Chat sends a fixed follow-up message through the queue so the agent can check access and resume the task.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 

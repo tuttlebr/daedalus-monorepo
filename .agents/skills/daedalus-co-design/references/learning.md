@@ -1601,11 +1601,11 @@ In Firefox the DOM property can be empty even when the markup specifies
 form when testing a browser change so a new password cannot be mistaken
 for a sign-in field.
 
-For a user-shared tab, test the toolbar grant from a real second origin.
-Loading the extension checks the package. An approved action on the selected
-page checks the grant. After the tool ends sharing, the next poll can arrive
-after the relay has removed the session. Return an inactive state so Chat
-does not report a disconnect after a successful action.
+A form can disappear before the identity service responds. Test a delayed
+cookie change, a rejection and a code prompt after a direct POST. Leave
+uncertain pages private. Verify that a code entered after a reconnect
+never appears in a model request or saved turn. Check a protected action
+in the new context before claiming account access.
 
 ## L067. Check that correcting a note preserves the work
 
