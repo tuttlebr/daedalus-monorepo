@@ -243,7 +243,7 @@ alongside the sandbox connection.
 
 ### Sign in from Chat
 
-The interactive browser uses a separate worker. Install the [browser release](https://github.com/tuttlebr/daedalus-sandbox#interactive-browser)
+The interactive browser uses Firefox in a separate worker. Install the [browser release](https://github.com/tuttlebr/daedalus-sandbox#interactive-browser)
 before updating the Agent backend, frontend and workflow together. Both
 services derive their browser signing key from the sandbox credential.
 Use HTTPS for Chat. No user password belongs in deployment configuration.
@@ -280,6 +280,26 @@ An older worker rejects the private operations and an older Agent lacks
 the dialog or relay. Ordinary browser actions still work. Restore the Agent
 workflow and images together before rolling back the worker. Replacing the
 worker ends open tabs.
+
+### Share a signed-in tab
+
+To use a session on your computer, open **Share browser tab** beside the
+Chat message box. Expand **Install Daedalus Tab Share** to download the
+extension for this Chat address. Follow the [browser setup instructions](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#share-a-signed-in-tab).
+Use the same desktop browser profile for the site and Chat. Sign in first.
+
+In an existing chat, select **Connect this chat**. Switch to the account
+page and open the toolbar extension within two minutes. Check the site and
+Chat addresses before selecting **Share this tab**. Ask the agent to use the
+shared tab. It can read visible text and scroll. Review each click or search
+in Chat. Only share pages whose contents you are comfortable sending to
+the model. **Stop sharing** leaves the page open.
+
+The frontend checks ownership on every request. The Python tool process
+holds the current references and delivers each command once. Keep the
+relay and browser tool in the same process. Changing chats or origins,
+closing the tab or restarting the backend ends the share. Access expires
+after 15 minutes. No new service, ingress or browser worker is required.
 
 ## Develop and check a change
 

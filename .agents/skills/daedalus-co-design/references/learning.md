@@ -1595,6 +1595,18 @@ an enabled submit button and a generic error after submission cannot
 establish what value was in the field. Report only the comparison outcome
 inside the encrypted view.
 
+Read the site's autocomplete attribute when identifying login fields.
+In Firefox the DOM property can be empty even when the markup specifies
+`username`, `current-password` or `new-password`. Include a registration
+form when testing a browser change so a new password cannot be mistaken
+for a sign-in field.
+
+For a user-shared tab, test the toolbar grant from a real second origin.
+Loading the extension checks the package. An approved action on the selected
+page checks the grant. After the tool ends sharing, the next poll can arrive
+after the relay has removed the session. Return an inactive state so Chat
+does not report a disconnect after a successful action.
+
 ## L067. Check that correcting a note preserves the work
 
 Verified on December 14, 2026 UTC with isolated services, disposable Redis

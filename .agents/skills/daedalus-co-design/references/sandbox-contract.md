@@ -85,13 +85,13 @@ and any other service it calls.
 ## Live browser boundary
 
 The Python browser tool signs one action for a trusted chat scope. The worker
-keeps one WebKit context per conversation. References belong to one observation.
+keeps one Firefox context per conversation. References belong to one observation.
 After an uncertain outcome, observe the tab before acting again. The application
 uses the configured vision model for screenshot questions and the offline v1
 workspace for requested downloads. Keep browser network access separate from
 v1 and the exploration runtime.
 
-Use `tests/browser.test.cjs` with `WEBKIT_TEST=1` inside the browser image as
+Use `tests/browser.test.cjs` with `BROWSER_TEST=1` inside the browser image as
 in `deploy/browser.sh`. In a joint check, change a page with a button, ask
 about the new pixels and confirm another conversation cannot observe the tab.
 
@@ -116,6 +116,14 @@ The private image must stay masked. Verify that Chat distinguishes a match
 from a delayed clear or a shortened value. Keep the dot count constant.
 After handoff verify a protected action and check that neither the login
 document nor the code appears in a model request or saved chat.
+
+For [local sharing](../../../../docs/service-integration.md#share-a-signed-in-tab),
+trace the Agent's `shared_tab.py` and Chat's `public/tab-share/`. Install
+the ZIP from the test deployment and invoke the toolbar on a second
+HTTPS site. Verify a protected action after one approval. Reject stale
+references, an action after revocation and access from a second chat.
+Use a marker in a hidden field and check that it stays out of model input.
+Check the sandbox separately after release.
 
 Check the Agent's tool receipts as well as the answer. The offline
 `render-html` test cannot establish live browser access.
