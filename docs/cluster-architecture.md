@@ -1,6 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` and `high` requests to Baseten and keeps `low` and `instant` on the local Dynamo frontend.
+On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` requests to Together and keeps `low` and `high` on the local Dynamo frontend.
 
 ## System overview
 
@@ -21,8 +21,8 @@ flowchart TD
         agent -->|loopback| python["Python leaf tools"]
     end
     router -->|automatic classification| judge["Decision API · Nemotron 3.5 Decision"]
-    router -->|max and high| baseten["Baseten"]
-    router -->|low and instant| model["Dynamo frontend and vLLM · daedalus-dynamo"]
+    router -->|max| together["Together"]
+    router -->|low and high| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
     python -->|render or collect staged HTML, stage downloads| sandbox
@@ -82,8 +82,8 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 flowchart TD
     router["Switchyard"] -->|automatic classification| judge["Decision API · SGLang · Nemotron 3.5 Decision 8B NVFP4 · GB10"]
     judge -->|load checkpoint| decisionCache[("Retained local model cache")]
-    router -->|max and high| baseten["Baseten · Muse Spark Open"]
-    router -->|low and instant| front
+    router -->|max| together["Together · Inkling-2-Small"]
+    router -->|low and high| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
@@ -107,13 +107,13 @@ the full request.
 
 The Agent carries the selected tier across tool calls. Explicit aliases such
 as `daedalus/low` bypass classification. Images, uncertain decisions and
-classifier failures select `high` on the automatic route. That route can send
-images, tool definitions and results to a hosted provider.
+classifier failures select `high` on the automatic route. When Switchyard
+selects `max`, tool definitions and results can reach Together.
 [Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
 
-All four [blended targets](../submodules/daedalus-switchyard/config/llms/blended.toml) use streaming Responses. Baseten serves `meta-models/muse-spark-open` for both hosted tiers. Switchyard requests high reasoning effort for `high` and leaves the effort at the model default for `max`.
+The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml) streams all three tiers. For `max`, Switchyard translates the request to Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` without setting a reasoning effort.
 
-Both local tiers call the Dynamo frontend Service directly with `thinkingmachines/Inkling-2-Mini`. The profile requests `xhigh` effort for `low` and `minimal` for `instant` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Both local tiers call the Dynamo frontend's Responses API directly. The `low` tier selects the base `thinkingmachines/Inkling-2-Mini` model and `high` selects the `inkling-codex` adapter. Both request `high` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 

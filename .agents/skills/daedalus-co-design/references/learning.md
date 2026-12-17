@@ -155,15 +155,17 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
 
 ## Q001: verify effective provider semantics
 
-- **Status:** the target classifier contract is max/high/low/instant. Provider
-  aliases, native reasoning settings and fallback remain separate contracts.
-- **User direction:** on 2026-11-09 the user corrected the prior review: four
-  classifications are intentional. Discover provider sources with `routes_*.toml`
-  and align affected consumers as new providers are onboarded. Do not restore six
-  categories based on historical guidance. Public `none` remains retired.
+- **Status:** on 2026-12-17 the user selected low, high and max, superseding
+  the four categories requested on 2026-11-09. Greetings and repetition use
+  low. The generic Agent schema still accepts custom profile mappings.
+- **Source check:** compose every `routes_*.toml` and check choices, targets,
+  aliases and the shipped Agent workflow. The shared policy keeps the filename
+  `four-category.toml` for existing includes. A stale `instant` expectation in
+  a probe fixture prevents the runner from starting even with correct routes.
+  Recheck fixtures and the edit allowlist whenever the categories change.
 - **Next check:** verify selected-source versus loaded-route correspondence,
   caller overrides and actual provider payloads. Measure independent task quality,
-  latency and cost before claiming a benefit from the four-category migration.
+  latency and cost before claiming a benefit from a routing change.
 
 ## L006: correlate logical model calls separately from transport attempts
 
@@ -254,9 +256,8 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   six-target source mappings are superseded by this source change, not evidence
   that a deployed configuration has already changed.
 - **Historical mapping:** custom public profiles were instant/low/high/max,
-  requesting none/low/high/max in that Fireworks configuration. The later user
-  correction in Q001 sets four classifier categories; preserve the distinction
-  from explicit profiles and provider effort. The historical migration removed
+  requesting none/low/high/max in that Fireworks configuration. Q001 records
+  the current classifier categories. The historical migration removed
   duplicate medium/xhigh custom aliases; it migrated those callers to high or automatic.
   Generic agent validation can retain other levels for other provider variants;
   the shipped workflow exposes only configured custom profiles.
@@ -286,13 +287,13 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   The sampled live ConfigMap matched Baseten targets/routes and four categories.
   The previous review wrongly treated four categories as a defect by following
   stale instructions. The user clarified the intended four-category contract.
-- **Action:** discover every `routes_*.toml`, validate max/high/low/instant
+- **Action:** discover every `routes_*.toml`, validate the current Q001
   classifier choices and prose, and require explicit source selection for live
   operations. Align source, tests, helpers and docs within the requested work.
   Keep explicit aliases, fallback targets and native effort settings separate;
   do not equate a profile name with measured provider capability.
 - **Regression:** provider contract tests and parent learner tests now discover
-  the complete glob. Learner edits are limited to the four categories; existing
+  the complete glob. Learner edits are limited to the configured categories. Existing
   provider targets, native payloads, explicit aliases and retained gates are
   preserved. The deleted filename is no longer an active input or default.
 - **Built verification:** synthetic agent -> gateway -> judge/provider checks

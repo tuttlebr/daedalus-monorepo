@@ -31,7 +31,7 @@ from route_source import compose_routes
 
 ROOT = Path(__file__).resolve().parents[4]
 PROFILE_LEVELS = ("max", "xhigh", "high", "medium", "low", "instant")
-CLASSIFICATIONS = ("max", "high", "low", "instant")
+CLASSIFICATIONS = ("max", "high", "low")
 MAX_BYTES = 2 * 1024 * 1024
 
 
@@ -261,10 +261,10 @@ def apply_edit(source, proposal):
         section, key = "routes.stage.classifier", field
     else:
         match = re.fullmatch(
-            r"choices\.(max|high|low|instant)\.(criteria|min_probability)",
+            r"choices\.(\w+)\.(criteria|min_probability)",
             str(field),
         )
-        if not match:
+        if not match or match[1] not in CLASSIFICATIONS:
             raise ValueError("field outside classifier edit scope")
         section, key = "routes.stage.classifier.choices." + match[1], match[2]
     if key == "min_probability":
@@ -1070,7 +1070,9 @@ def main():
     source = compose_routes(args.routes)
     choices = tomllib.loads(source)["routes"]["stage"]["classifier"]["choices"]
     if set(choices) != set(CLASSIFICATIONS):
-        parser.error("align the selected classifier to max, high, low, instant before optimization")
+        parser.error(
+            f"align the selected classifier to {', '.join(CLASSIFICATIONS)} before optimization"
+        )
     validate_case_targets(cases, tomllib.loads(source)["targets"])
     os.umask(0o077)
     run_id = "codesign-" + uuid.uuid4().hex[:12]

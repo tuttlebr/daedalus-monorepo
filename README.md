@@ -95,7 +95,7 @@ without detaching them.
 
 With `model_profile` omitted, the Agent uses its configured main model. Set it
 to `daedalus` at the Switchyard endpoint for automatic routing. The classifier
-chooses `max`, `high`, `low` or `instant` for the task. The Agent carries the
+chooses `low`, `high` or `max` for the task. The Agent carries the
 target that served the response into later tool rounds. Each Switchyard
 `routes_*.toml` profile defines its public aliases and provider reasoning
 settings. Select a profile explicitly for probes or deployment. The public

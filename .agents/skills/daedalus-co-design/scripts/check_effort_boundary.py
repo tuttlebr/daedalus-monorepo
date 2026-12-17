@@ -406,7 +406,11 @@ def check(agent_binary, gateway_binary, routes_path):
 
                     cases = [
                         (None, "normal"),
-                        *[(None, "classify_" + level) for level in ("instant", "high", "max")],
+                        *[
+                            (None, "classify_" + level)
+                            for level in classifier["choices"]
+                            if level != "low"
+                        ],
                         *[(level, "normal") for level in model_routes],
                         (None, "timeout"),
                         (None, "silent_start"),
@@ -424,7 +428,7 @@ def check(agent_binary, gateway_binary, routes_path):
                                 "none",
                                 *(
                                     level
-                                    for level in ("medium", "xhigh")
+                                    for level in ("instant", "medium", "xhigh")
                                     if level not in model_routes
                                 ),
                             )

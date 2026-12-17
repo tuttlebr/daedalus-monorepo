@@ -66,9 +66,13 @@ keys authenticate a different API and should not be sent to the gateway.
 
 Omitting `model_profile` uses the configured main model. It enables automatic
 classification only when that model resolves to the gateway's automatic route.
-The full workflow maps `max`, `high`, `low` and `instant` to explicit aliases;
-the minimal local workflow does not configure that mapping. Additional generic
-Agent effort labels do not create gateway routes.
+The full workflow maps `low`, `high` and `max` to explicit aliases. The minimal
+local workflow has no explicit profile map. Additional generic Agent effort
+labels do not create gateway routes.
+
+Before upgrading, move callers that specify `instant` to `low` or automatic
+routing and let queued and in-flight requests finish. Update the Agent workflow
+before Switchyard. Both gateway versions serve the three retained aliases.
 
 In Switchyard, select a root `routes_*.toml` file and follow its includes. All
 shipped profiles include [the Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml).
@@ -80,12 +84,12 @@ Deploy the gateway image, classifier fragment and decision checkpoint together.
 Elephant, Groundhog and Bison have separate fragments for custom profiles.
 
 The [shared policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
-reserves `instant` for trivial answers. Routine lookups, summaries and small
-edits use `low`. Work that needs judgment across sources or constraints uses
+assigns greetings, simple facts, routine lookups, summaries and small edits
+to `low`. Work that needs judgment across sources or constraints uses
 `high`. Exceptional reasoning and high-impact decisions use `max`.
 The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
-keeps `low` and `instant` on local Dynamo. Check the selected profile for the
-hosted clients, model IDs and reasoning settings. The
+keeps `low` and `high` on local Dynamo and uses Together for `max`. Check the
+selected profile for hosted clients, model IDs and reasoning settings. The
 [routing checks](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md#check-a-routing-change)
 cover category choices and describe how to check the same tasks through the Agent.
 

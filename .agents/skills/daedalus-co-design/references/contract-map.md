@@ -54,7 +54,7 @@ the model continuation. If a local target resolves to Dynamo, follow the
   requests can use a separate endpoint/model; not every request necessarily
   traverses Switchyard.
 - The generic Agent schema accepts six canonical effort labels. The full
-  workflow configures instant, low, high and max. Its main model comes from
+  workflow configures low, high and max. Its main model comes from
   `TOOL_CALLING_LLM_MODEL_MODEL`. Omitting the profile uses that model. Retired
   `default`, `deep`, `deep_max`, and `none` values/config mappings are rejected, including
   stored jobs. Shipped request/skill promotions are unset. Reconcile older
@@ -63,7 +63,7 @@ the model continuation. If a local target resolves to Dynamo, follow the
   list or choose a provider by glob order. Make/deploy/probe commands require an
   explicit source. New provider files are included automatically in contract tests
   and generated `deploy-route_<provider>` Make targets.
-- All classifiers target four task categories: max, high, low and instant.
+- All shipped classifiers choose among low, high and max.
   Classifier prose, choices and the recursive learner must agree. Target names,
   fallback and explicit aliases remain provider-specific. A provider may expose
   extra passthrough levels without making them classifier categories.
@@ -139,7 +139,7 @@ merely to validate a skill edit.
   Inspect `make runtime` before use: it includes image/build work.
 - Switchyard: `python3 -m unittest discover -s tests -v` from its root.
   `tests/test_provider_routes.py` discovers every provider file and checks the
-  four-category contract and resolving aliases/targets. Use Python 3.11+ for `tomllib` (for example `uv run --python 3.12 --no-project python`).
+  three categories, aliases and target references. Use Python 3.11+ for `tomllib` (for example `uv run --python 3.12 --no-project python`).
   HTTP regressions in `tests/test_decision_api.py`,
   `tests/test_fireworks_chat_transport.py`, `tests/test_responses_transport.py`
   and `tests/test_stream_contract.py` need built artifacts; inspect

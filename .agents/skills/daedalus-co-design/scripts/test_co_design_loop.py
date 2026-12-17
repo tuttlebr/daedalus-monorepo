@@ -103,6 +103,7 @@ class LoopTests(unittest.TestCase):
 
     def test_every_provider_supports_the_classifier_edit_contract(self):
         self.assertTrue(ROUTES)
+        self.assertEqual(set(loop.CLASSIFICATIONS), {"low", "high", "max"})
         for path in ROUTES:
             with self.subTest(provider=path.name):
                 source = loop.compose_routes(path)
@@ -114,8 +115,8 @@ class LoopTests(unittest.TestCase):
                     }))
                     self.assertEqual(updated["targets"], before["targets"])
                     self.assertEqual(updated["llm_clients"], before["llm_clients"])
-                for level in ("medium", "xhigh"):
-                    with self.assertRaises(ValueError):
+                for level in ("instant", "medium", "xhigh"):
+                    with self.assertRaisesRegex(ValueError, "outside classifier edit scope"):
                         loop.apply_edit(source, {"field": f"choices.{level}.criteria", "value": "Invalid", "reason": "test"})
 
     def test_streaming_relay_does_not_forward_credentials_or_accept_unauthorized_calls(

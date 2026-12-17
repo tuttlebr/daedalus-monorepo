@@ -21,7 +21,7 @@ to improve the system.
 
 | Owner | Responsibility |
 | --- | --- |
-| Agent | Generic six-label schema; only configured profiles may be selected. The classifier has four categories; shipped agent profiles expose four; omission remains automatic. Emit a generated opaque correlation ID with each model attempt in logs and both request-ID headers. Agent retries and continuations get new IDs; the gateway reuses the caller's ID for its own upstream retries. Preserve authorization and conversation affinity separately. |
+| Agent | The generic schema accepts six labels. The shipped workflow configures low, high and max. Omit the profile for automatic routing. Emit a generated opaque correlation ID with each model attempt in logs and both request-ID headers. Agent retries and continuations get new IDs. The gateway reuses the caller's ID for its own upstream retries. Preserve authorization and conversation affinity separately. |
 | Switchyard | Consume existing `x-switchyard-request-id`/`x-request-id` metadata, include it in routing spans, and forward the allowlisted request ID upstream. Its existing pinned implementation supports this; no gateway code change is required. |
 | Learner | Send synthetic LAN probes, correlate exact IDs, measure stream completion and deterministic outcomes, propose one classifier-only change, evaluate paired trials and holdout, retain evidence and the best local policy. |
 | Deployment | Verify correlation coverage on the running agent image. Mixed versions still serve requests; absent correlation is an explicit evidence gap. The learner does not deploy, publish, commit, or advance gitlinks. |
@@ -137,7 +137,7 @@ different deliverable. If a fixture expectation is wrong, preserve the original
 run, version the correction, and restart the baseline. Never relabel a completed
 candidate trial to manufacture an accepted improvement.
 
-The target classifier categories are max, high, low and instant. The runner
+The target classifier categories are low, high and max. The runner
 rejects a selected classifier with a different inventory before live traffic.
 Explicit passthrough aliases and provider-native reasoning values are independent.
 

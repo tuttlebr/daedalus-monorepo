@@ -70,7 +70,7 @@ observations. A completed run alone cannot establish answer quality.
 
 ## Preserve the service contracts
 
-- Task classifications are **max, high, low, instant**. `uncertain` is a fallback
+- Task classifications are **low, high, max**. `uncertain` is a fallback
   signal. `daedalus` is automatic routing. Public `none` is retired.
 - Classifications, public passthrough aliases and provider-native reasoning
   values are separate. Generic validation or explicit provider aliases may

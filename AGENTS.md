@@ -35,7 +35,7 @@ deployment, image adaptations and persistent store. Context can orchestrate
 that sibling checkout. Switchyard owns the model continuation using service
 results. Follow the relevant path across the six submodules.
 
-The target task-classification levels are `max`, `high`, `low`, and `instant`.
+The target task-classification levels are `low`, `high` and `max`.
 Discover Switchyard provider configurations through `routes_*.toml`; require an
 explicit selection for probes and deployment. Classification categories, public
 passthrough aliases and provider-native reasoning settings are separate contracts.
