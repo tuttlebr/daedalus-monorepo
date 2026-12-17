@@ -1223,6 +1223,15 @@ content, compare each effective role with the gateway's mounted configuration
 and check its destination and fallback. Repeat after a role override or route
 change. [Hindsight role settings](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Route composition](../../../../submodules/daedalus-switchyard/README.md#composing-configurations)
 
+On December 17, 2026, a role override selected the valid automatic route.
+With the blended profile and loopback peers, a `max` decision reached the
+hosted target even when the request set `reasoning_effort=low`. Check both
+route existence and destination. Repeat with an explicit local alias and
+simulate an upstream failure. Recheck after switching profiles because the
+same alias can select another provider. A routing test identifies reachable
+providers. Assess data handling against the deployment's approved providers
+and controls before recommending a route change.
+
 ## L046 — Inspect the passage the Agent sends from a ranked memory page
 
 A successful Hindsight page fetch can still leave the answer outside the
@@ -1541,6 +1550,59 @@ After unreadable tool arguments, follow the remaining count through each
 correction and check both last-attempt success and text after exhaustion.
 [Briefing recovery checks](../../../../submodules/daedalus-agent/builder/runtime_http_check.py)
 
+Test research and delivery together. A supplied edition can render while a
+real research turn times out. Replay a long schedule, duplicate MCP text,
+an uneven first search and a stalled writer. Check the queries actually sent,
+the dates retained in retrievable excerpts and the final answer. After an
+established stream goes quiet, join the call ID through the router and model
+server. Compare cancellations with the Agent's timer and the longest gap
+between decoded events. The server can generate many tokens between argument
+updates. An open connection or keepalive alone cannot show that the Agent
+received those updates. Exercise both a late valid answer and a silent retry
+with a tool-free fallback. Verify each successful read ran once.
+
+Compare the next model request after a daily skill load in each preparation
+mode. The model can receive the full skill text while the Agent misses the
+load event that activates the dated workflow. Use two synthetic leagues,
+return a bye for the first, and check for a reminder about the other.
+Repeat with a one-league request and check that no reminder appears.
+On a live run, count distinct scoreboard rows as well as matchup reads.
+[Tool execution](../../../../submodules/daedalus-agent/builder/daedalus_runtime/service.py)
+
+Distinguish a rejected renderer envelope at `/additionalProperties` from
+an invalid edition at `/properties/edition/additionalProperties`. Test an
+outer metadata field separately from a nested masthead, null lead image
+and misplaced scoreboard rows. Check the original rejected call before
+diagnosing an unreadable retry. The logs identify schema paths but may
+omit the field name or the row values. Use synthetic rows for reproduction
+and identify any assumptions. Inspect the completed document, both league
+names, projections and renderer call count. Keep conflicting scores and
+missing evidence as rejection controls.
+
+For an end-to-end newspaper check through the compatibility API, omit
+the optional client output cap. A limit of 6,000 tokens can truncate an
+otherwise valid 28 KB edition. Check the terminal event and closing HTML
+as well as the backend renderer result. Keep a separate deliberately
+limited client case when testing truncation.
+[Answer limits](../../../../submodules/daedalus-agent/docs/compatibility-api.md)
+
+When a briefing gains optional sections, put them in the bundled example
+and validate that example against the advertised tool schema and both HTML
+gates. Replay a fictional edition through the application with private reads
+excluded. Check the returned HTML for the new sections. A successful stream
+can carry the text fallback. A scripted provider that supplies a correct
+object cannot show whether the model put each field under the right parent.
+If the backend rejects the call before dispatch, compare the schema paths
+with the example the skill actually loaded.
+[Edition format](../../../../submodules/daedalus-agent/skills/daily-summary/references/edition-format.md)
+
+When a repair requires exactly one renderer call, inspect the provider's
+`parallel_tool_calls` as well as its named choice. A scripted provider that
+returned two valid calls when allowed exposed an avoidable text fallback.
+Keep a peer that ignores the limit and another that returns a different
+tool. Neither should dispatch. At the last research round, check whether
+the user still gets an answer from the receipts already collected.
+
 ## L066. Verify a live browser action from the changed pixels
 
 An offline render proves that WebKit can display a staged page. To check live
@@ -1669,6 +1731,15 @@ also passed across all four profiles when every adapter missed a nested
 `result.isError`. Check a valid MCP error result separately from an HTTP or
 RPC failure. An `isError` field inside the document's structured content
 must leave the outer result successful.
+
+For Sandbox, repeat a failed command with changing request IDs and elapsed
+times. A native adapter counted those calls as successful and ran a third
+copy with a limit of two. Keep a changed diagnostic and a successful
+truncated preview as controls. The service can collect complete file bytes
+after a timeout or nonzero exit. Count uploader requests in both adapters.
+The [HTTP comparison](../../../../submodules/daedalus-agent/builder/migration/llm_sandbox_http_check.py)
+checks the next model turn and the publication decision independently of
+agreement between adapters.
 
 ## L070. Compare model inactivity with the remaining run time
 

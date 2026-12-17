@@ -23,7 +23,11 @@ services. [Agent adapter](../../../../submodules/daedalus-agent/builder/runtime/
    Switchyard profile, the actual local destination, and the patched
    text/attachment boundary. If the alias is absent, record the mismatch
    before sending protected data. Check the effective environment as well as
-   chart defaults. The shipped Switchyard profiles omit the chart's default
+   chart defaults. A valid alias can still allow a hosted destination. Resolve
+   every classifier choice and fallback in the mounted profile. In a loopback
+   copy, force a `max` decision with the role's normal Chat request and repeat
+   with a fixed local alias. Check the upstream client even when the body
+   requests low reasoning. The shipped Switchyard profiles omit the chart's default
    main, background and vision aliases. The image's Chat stream adapter activates on the in-cluster
    Switchyard hostname. [Text and attachment routing](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md) · [Stream adapter](../../../../submodules/daedalus-hindsight/docker/switchyard_completion.py) · [Historical Switchyard aliases](../../../../submodules/daedalus-switchyard/docs/local-model-pin.md)
 3. For embedding or reranking changes, match Hindsight's adapter, query and

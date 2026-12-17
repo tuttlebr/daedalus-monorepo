@@ -110,6 +110,37 @@ class RunSummaryTest(unittest.TestCase):
         )
         self.assertNotIn("completed", report["elapsed_ms"])
 
+    def test_completed_briefings_keep_recovery_signals_without_free_text(self):
+        self.log(
+            "backend",
+            [
+                event("run_started"),
+                event("briefing_renderer_retry", reason="private-reason"),
+                event("briefing_text_fallback", call_shape="wrong_tool"),
+                event("run_finished", outcome="completed"),
+                event("run_started", "other"),
+                event("briefing_envelope_normalized", "other"),
+                event("briefing_forecast_fallback", "other"),
+                event("briefing_text_fallback", "other", call_shape="private-tool"),
+                event("run_finished", "other", outcome="completed"),
+                event("run_started", "partial"),
+                event("briefing_text_fallback", "partial", call_shape="multiple"),
+            ],
+        )
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["outcomes"], {"completed": 2})
+        self.assertEqual(
+            report["events_in_paired_runs"],
+            {
+                "briefing_renderer_retry": 1,
+                "briefing_text_fallback": 2,
+                "briefing_renderer_wrong_tool": 1,
+                "briefing_envelope_normalized": 1,
+                "briefing_forecast_fallback": 1,
+            },
+        )
+        self.assertNotIn("private", json.dumps(report))
+
     def test_duplicate_ids_are_not_joined(self):
         self.log(
             "backend",

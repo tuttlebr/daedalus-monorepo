@@ -123,6 +123,15 @@ Check the manifest for missing replicas, restarts and truncation. An incomplete
 pair can mean the run crossed the capture window. Check event formats and
 coverage before extending a window within budget.
 
+Check the briefing events in `events_in_paired_runs` even when every run
+completed. A renderer retry can end in sourced text. Inspect the original
+receipt, recovery call and final format before crediting a rendered edition.
+The helper counts each retry, text or forecast fallback, envelope normalization
+and decoded edition. For a rejected renderer response, newer builds can also
+report `missing`, `wrong_tool` or `multiple`. These counts break down the text
+fallbacks. Older captures may lack that detail. Keep tool names, arguments and
+free-form reasons out of the summary.
+
 Use the summary to select a failure or expensive run and a comparable success.
 Inspect only the fields needed to test an explanation.
 

@@ -113,7 +113,7 @@ selects `max`, tool definitions and results can reach Together.
 
 The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml) streams all three tiers. For `max`, Switchyard translates the request to Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` without setting a reasoning effort.
 
-Both local tiers call the Dynamo frontend's Responses API directly. The `low` tier selects the base `thinkingmachines/Inkling-2-Mini` model and `high` selects the `inkling-codex` adapter. Both request `high` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Both local tiers call the Dynamo frontend's Responses API directly. The `low` tier selects the `inkling-codex` adapter and `high` selects the base `thinkingmachines/Inkling-2-Mini` model. Both request `high` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 
@@ -147,6 +147,7 @@ flowchart TD
     agent -->|vector search| vectors
     agent -.->|optional reranking| rank["Nemotron 3.5 Rerank 8B · NVFP4"]
     agent -->|identity-scoped recall and retention| memory["Hindsight API"]
+    memory -->|text and vision requests| router["Switchyard · automatic routing"]
     memory --> memdb[("PostgreSQL with vector storage")]
     memory -->|Nemotron adapter| embed
     memory -->|LiteLLM adapter| rank
@@ -158,6 +159,8 @@ Each refresh Job sends documents to NV-Ingest for extraction, embeds the chunks 
 Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. [Retriever chart](https://github.com/tuttlebr/daedalus-context/blob/main/nemotron-retriever/chart/values.yaml)
 
 Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](https://github.com/tuttlebr/daedalus-context/blob/main/README.md)
+
+The Hindsight API pod also selects Switchyard’s automatic `daedalus` route for its own model calls. This covers the primary model, retention, consolidation, page refresh and vision. In the blended profile, a text request classified as `max` can reach Together. A role’s reasoning setting does not pin the destination. Check the [role configuration](../submodules/daedalus-hindsight/docs/local-text-routing.md) before relying on local processing.
 
 ## Where files and chat state persist
 

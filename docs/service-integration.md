@@ -131,6 +131,26 @@ that note while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
 
+For a stalled [interactive briefing](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency),
+compare the Agent's `briefing_stream_activity` event with the same model call
+in Switchyard and the serving frontend. A successful stream opening can
+precede a long gap between tool argument updates. Check the terminal response
+for the rendered edition or sourced text and verify that a retry kept the
+completed reads.
+
+When the Agent requires a single renderer repair, Switchyard carries the
+named choice and `parallel_tool_calls=false` to the selected provider.
+Check `briefing_renderer_retry` and `briefing_text_fallback` separately.
+After a final read or schema rejection, the Agent can use the remaining
+evidence for one text-only answer without repeating the research.
+
+If the reader received text, look for `tool_batch_rejected` before the first
+renderer call. The Agent can correct a redundant masthead, an empty lead
+image and misplaced fantasy rows before dispatch. Check for
+`briefing_envelope_normalized`, then verify the renderer result and the
+closing HTML tag. The [renderer contract](../submodules/daedalus-agent/docs/tool-correctness.md)
+describes which conflicts still require a corrected draft.
+
 For [personal schedules](../submodules/daedalus-agent/docs/autonomy.md#personal-scheduling),
 the Agent chart assigns logins and tool lists. The signed-in user enables
 their custom tasks separately. Verify that the private planner sees the
@@ -196,8 +216,12 @@ Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.
 Before enabling memory, check the model for each Hindsight role against the
 selected gateway routes. The chart's default aliases for text and vision are
-absent from the shipped Switchyard profiles. Redis chat history, Milvus
-documents and Hindsight memory have separate retention rules.
+absent from the shipped Switchyard profiles. Check role overrides too.
+The automatic `daedalus` route can select a hosted model even when a role
+requests low reasoning. Check which providers the deployment permits for
+each role, including fallback. Where a role requires local processing, verify
+a fixed local destination and test what happens when it fails. Redis chat
+history, Milvus documents and Hindsight memory have separate retention rules.
 [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md)
 
 ### Infrastructure tools
@@ -232,6 +256,14 @@ wrappers use image-owned settings and require dependencies to be staged; they
 do not install packages. Check `exitCode`, timeout and truncation fields to
 decide whether the work succeeded. The default isolated network also applies
 to programs such as `curl`.
+
+For v1, compare the command result with the next model receipt. A failed
+command must carry an error on the original call ID. A targeted read needs
+one matching file. A truncated preview can still be useful. The service
+collects files even after a command fails, so the Agent checks the exit
+code and timeout before uploading a complete file. Verify zero publisher
+requests after either failure and a single upload for a successful
+`publish_file` call.
 
 V2 runs offline Python/data experiments in fresh OpenShell runtimes. Session
 generations and mutation idempotency keys protect file updates. Recovery restores

@@ -32,6 +32,11 @@ SIGNALS = (
     "model_retry_scheduled",
     "model_call_failed",
     "model_frame_rejected",
+    "briefing_renderer_retry",
+    "briefing_text_fallback",
+    "briefing_forecast_fallback",
+    "briefing_envelope_normalized",
+    "briefing_edition_decoded",
     "tool_call_finished",
     "tool_call_failed",
     "tool_batch_rejected",
@@ -117,6 +122,10 @@ def summarize(directory):
             event = f["event"]
             if event in SIGNALS:
                 signals[event] += 1
+            if event == "briefing_text_fallback":
+                shape = f.get("call_shape")
+                if shape in ("missing", "wrong_tool", "multiple"):
+                    signals[f"briefing_renderer_{shape}"] += 1
             if (
                 event == "tool_call_finished"
                 and f.get("is_error")
