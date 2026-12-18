@@ -37,6 +37,15 @@ services. [Agent adapter](../../../../submodules/daedalus-agent/builder/runtime/
 
 ## Verify the change
 
+Run the [single-identity audit](../../../../submodules/daedalus-hindsight/docs/constellation-automation.md)
+before and after a change. Check unavailable cases first. Compare full model
+content, selected excerpts and a fresh Agent answer separately. For a
+historical lookup, inspect returned facts even if a page passed the checks.
+Test short automatic recall while a larger job uses the same reranker.
+Keep the request-specific limit out of explicit searches. Check
+[the page rules](../../../../submodules/daedalus-agent/builder/nat_helpers/src/nat_helpers/hindsight_page_rules.json)
+against both the Rust and Python consumers.
+
 Use the Agent's [memory API fixture](../../../../submodules/daedalus-agent/builder/migration/memory_api_check.py)
 and Hindsight's [routing tests](../../../../submodules/daedalus-hindsight/tests/local_text_routing_contracts.py)
 for isolated checks. In a disposable store, retain a distinctive fact, wait

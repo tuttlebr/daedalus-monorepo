@@ -1789,6 +1789,26 @@ and reconnect a client that missed the first one. Finally, run more checks
 than the history limit and check that a weekly task still has its short
 result. A retained note alone cannot support a new full-run discussion.
 
+## L073. Check the audit before changing a memory
+
+A retrieval probe missed a new required deadline argument and reported every
+chat case unavailable while the model audit kept reading valid pages. Check
+the failing stage first. Test the installed helper signature, then run a
+historical question with both the page and fact paths active. Compare the
+full body, the selected excerpt and a fresh Agent response before changing
+source material.
+
+Benchmark automatic recall while a large refresh uses the same reranker.
+An isolated fast request can still miss the shared deadline behind one long
+job. Compare evidence as well as time. A narrower candidate set can omit a
+fact even when a matching page still answers the question. Keep explicit
+search available for follow-up.
+
+Use Hindsight's scoped staleness flag for each model. A project page can
+stay current as unrelated observations arrive. When a full-mode page edit
+queues its own refresh, follow that operation and check the resulting body
+before retrying. [Memory checks](hindsight-contract.md)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

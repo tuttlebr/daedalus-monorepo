@@ -212,6 +212,15 @@ memory reads that finish before the shared deadline. Autonomous requests skip
 automatic memory injection. Explicit memory tools report failed reads and
 writes to the Agent's [loop guard](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/tool-correctness.md).
 If an autonomous write loses its response, the reservation prevents a replay.
+
+The [Agent's page rules](../submodules/daedalus-agent/builder/nat_helpers/src/nat_helpers/hindsight_page_rules.json)
+keep the strongest task match and allow one scoped preference to accompany it.
+Historical questions start page search and fact recall together. The Agent
+sends `rerank_limit=64` for automatic low-budget recall. Hindsight applies the
+lower ceiling and batches long local reranking requests. Check the evidence
+returned inside the chat deadline as well as the
+[full page bodies](../submodules/daedalus-hindsight/docs/constellation-automation.md).
+
 Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.
 Before enabling memory, check the model for each Hindsight role against the

@@ -160,6 +160,8 @@ Context runs the embedder and reranker in separate vLLM servers, each on one L40
 
 Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](https://github.com/tuttlebr/daedalus-context/blob/main/README.md)
 
+The Agent reads up to two knowledge pages per chat request. Automatic fact recall asks Hindsight to rerank at most 64 candidates. Explicit searches keep their configured budget. The Hindsight API splits local Nemotron jobs larger than 64 pairs into batches of 32 so chat requests can run during a long refresh. The same Context reranker serves both paths. [Reranking settings](../submodules/daedalus-hindsight/docs/local-text-routing.md#interactive-recall-and-shared-reranking)
+
 The Hindsight API pod also selects Switchyard’s automatic `daedalus` route for its own model calls. This covers the primary model, retention, consolidation, page refresh and vision. In the blended profile, a text request classified as `max` can reach Together. A role’s reasoning setting does not pin the destination. Check the [role configuration](../submodules/daedalus-hindsight/docs/local-text-routing.md) before relying on local processing.
 
 ## Where files and chat state persist
