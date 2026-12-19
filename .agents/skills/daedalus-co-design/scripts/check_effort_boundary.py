@@ -212,8 +212,28 @@ def tool_results(payload):
 
 def check(agent_binary, gateway_binary, routes_path):
     config = tomllib.loads(compose_routes(routes_path))
-    classifier = config["routes"]["stage"]["classifier"]
-    task_routing = classifier["classify_trigger"] == "user_turn"
+    stage = config["routes"]["stage"]
+    classifier = stage.get("classifier", {})
+    task_routing = classifier.get("classify_trigger") == "user_turn"
+    if stage["type"] == "stage_router":
+        if classifier or stage["picker"] != "efficient_first":
+            raise ValueError("Stage fixtures require efficient_first without a classifier")
+        fallback = stage["capable_target"]
+    elif stage["type"] == "decision_api":
+        fallback = stage["default_target"]
+    else:
+        raise ValueError("Expected stage_router or decision_api")
+
+    def selected(choice):
+        if classifier:
+            return classifier["choices"][choice]["target"]
+        return stage["efficient_target"]
+
+    def judge_count(profile, attempts):
+        if profile or not classifier:
+            return 0
+        return 1 if task_routing else attempts
+
     replies = {"openai_chat": chat_reply, "openai_responses": responses_reply}
     if any(c["format"] not in replies for c in config["llm_clients"].values()):
         raise ValueError("Synthetic peer supports Chat and Responses provider routes")
@@ -234,7 +254,7 @@ def check(agent_binary, gateway_binary, routes_path):
                 probabilities = {
                     name: 0.0
                     for name in (
-                        *config["routes"]["stage"]["classifier"]["choices"],
+                        *classifier.get("choices", {}),
                         "uncertain",
                     )
                 }
@@ -322,12 +342,12 @@ def check(agent_binary, gateway_binary, routes_path):
             for client in fixture["llm_clients"].values():
                 client["base_url"] = base
                 client.pop("extra_headers", None)
-            judge = fixture["routes"]["stage"]["classifier"]
-            judge.update(base_url=base, truncate_input=False, timeout_ms=100)
-            if judge["model"] == "auto":
-                judge["model"] = "fixture-judge"
-            if judge.get("max_input_tokens") == "auto":
-                judge["max_input_tokens"] = 16384
+            if judge := fixture["routes"]["stage"].get("classifier"):
+                judge.update(base_url=base, truncate_input=False, timeout_ms=100)
+                if judge["model"] == "auto":
+                    judge["model"] = "fixture-judge"
+                if judge.get("max_input_tokens") == "auto":
+                    judge["max_input_tokens"] = 16384
             routes = directory / "routes.toml"
             routes.write_text(dump_routes(fixture))
             gateway_port, agent_port = port(), port()
@@ -412,11 +432,11 @@ def check(agent_binary, gateway_binary, routes_path):
                         (None, "normal"),
                         *[
                             (None, "classify_" + level)
-                            for level in classifier["choices"]
+                            for level in classifier.get("choices", {})
                             if level != "low"
                         ],
                         *[(level, "normal") for level in model_routes],
-                        (None, "timeout"),
+                        *([(None, "timeout")] if classifier else []),
                         (None, "silent_start"),
                         ("low", "upstream_failure"),
                         ("low", "midstream_abort"),
@@ -481,24 +501,23 @@ def check(agent_binary, gateway_binary, routes_path):
                             # its fallback target. Pin the combined bound.
                             assert '"finish_reason":"error"' in text, text
                             assert "Function Start:" not in text, text
-                            stage = config["routes"]["stage"]
-                            targets = [profile or stage["classifier"]["choices"][choice]["target"]]
-                            if profile is None and stage["default_target"] not in targets:
-                                targets.append(stage["default_target"])
-                            per_attempt = sum(
-                                1
-                                + config["llm_clients"][config["targets"][target]["llm_client"]].get(
-                                    "max_retries", GATEWAY_RETRIES
-                                )
-                                for target in targets
-                            )
-                            assert len(state["providers"]) == (1 + AGENT_RETRIES) * per_attempt, (
+                            targets = [profile or selected(choice)]
+                            if profile is None and fallback not in targets:
+                                targets.append(fallback)
+                            expected = []
+                            for target in targets:
+                                client = config["llm_clients"][config["targets"][target]["llm_client"]]
+                                expected.extend([target] * (1 + client.get("max_retries", GATEWAY_RETRIES)))
+                            expected *= 1 + AGENT_RETRIES
+                            assert len(state["providers"]) == len(expected), (
                                 profile,
                                 len(state["providers"]),
-                                per_attempt,
+                                len(expected),
                             )
-                            auto_classifications = 1 if task_routing else 1 + AGENT_RETRIES
-                            assert state["judges"] == (auto_classifications if profile is None else 0), state
+                            assert state["judges"] == judge_count(profile, 1 + AGENT_RETRIES), state
+                            for payload, target in zip(state["providers"], expected, strict=True):
+                                assert payload["model"] == config["targets"][target]["model"]
+                                assert effort(payload) == effort(config["targets"][target]["extra_body"])
                         elif mode == "malformed":
                             # A completed provider reply with invalid tool JSON is
                             # rejected before execution; it is not a transport retry.
@@ -519,11 +538,7 @@ def check(agent_binary, gateway_binary, routes_path):
                                 mode,
                                 state,
                             )
-                            target = (
-                                config["routes"]["stage"]["default_target"]
-                                if mode == "timeout"
-                                else profile or config["routes"]["stage"]["classifier"]["choices"][choice]["target"]
-                            )
+                            target = fallback if mode == "timeout" else profile or selected(choice)
                             for payload in state["providers"]:
                                 assert (
                                     payload["model"]
@@ -532,8 +547,7 @@ def check(agent_binary, gateway_binary, routes_path):
                                 assert effort(payload) == effort(
                                     config["targets"][target]["extra_body"]
                                 )
-                            auto_classifications = 1 if task_routing else 2 + int(mode == "silent_start")
-                            assert state["judges"] == (auto_classifications if profile is None else 0), state
+                            assert state["judges"] == judge_count(profile, 2 + int(mode == "silent_start")), state
                             assert tool_results(state["providers"][-1]) == ["call_clock"], (
                                 state["providers"][-1]
                             )
@@ -626,10 +640,10 @@ def check(agent_binary, gateway_binary, routes_path):
                     content = "".join(c.get("delta", {}).get("content") or "" for c in choices)
                     assert json.loads(content) == json.loads(PLAN)
                     assert "data: [DONE]" in text
-                    assert len(state["providers"]) == 1 and state["judges"] == 1, state
+                    assert len(state["providers"]) == 1 and state["judges"] == judge_count(None, 1), state
                     payload = state["providers"][0]
                     assert payload.get("stream") is True, payload
-                    target = config["routes"]["stage"]["classifier"]["choices"]["low"]["target"]
+                    target = selected("low")
                     assert payload["model"] == config["targets"][target]["model"]
                     assert effort(payload) == effort(config["targets"][target]["extra_body"])
                     assert (
@@ -648,7 +662,7 @@ def check(agent_binary, gateway_binary, routes_path):
                                 "profile": None,
                                 "mode": "autonomy_plan",
                                 "provider_calls": 1,
-                                "classifier_calls": 1,
+                                "classifier_calls": state["judges"],
                                 "passed": True,
                             }
                         ),

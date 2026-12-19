@@ -70,10 +70,14 @@ the model continuation. If a local target resolves to Dynamo, follow the
 - Inspect each selected target's model and body; public labels do not establish
   provider-native reasoning behavior or distinct settings. Preserve explicit
   aliases and provider payload defaults when changing only classification.
-- Automatic `daedalus` routing selects a target for the whole run. The agent
-  sends a run-scoped task ID and carries the serving target across tool rounds.
-  Retries and steering belong to the same run. A later run in that conversation
-  gets a fresh decision. Read the selected TOML for the provider fallback.
+- With `decision_api`, the Agent sends a run-scoped task ID and carries the
+  serving target across retries, steering and tool rounds. A later run in
+  that conversation gets a fresh decision.
+- With [blended Stage](../../../../submodules/daedalus-switchyard/config/routing/stage.toml),
+  `daedalus` starts at local low and checks recent history on every request.
+  Repeated tool timeouts can raise effort to local high. A previous target
+  header cannot pin the route. Verify the next task in the same conversation
+  with fresh history. Explicit `daedalus/max` goes to Together.
 - Target IDs differ from provider model names. Caller fields can override shallow
   target defaults. An explicit alias alone does not prove the emitted effort.
 - Selected TOML can differ from the chart example. Classifier prose/comments can
@@ -88,15 +92,16 @@ the model continuation. If a local target resolves to Dynamo, follow the
   recommendation for upstream Switchyard deployments.
 - Count attempts at both the gateway and the Agent. The shipped provider clients
   leave `max_retries` and `timeout_ms` unset. The gateway allows two retries
-  before a response and sets no upstream deadline. The automatic route can then
-  try a different `default_target`. After streaming starts, the Agent handles
+  before a response and sets no upstream deadline. Decision routes can then
+  try a different `default_target`. Blended Stage can fall back from low to
+  high on the same local endpoint. After streaming starts, the Agent handles
   retryable transport errors, including Switchyard’s `upstream transport error: `
   frame, inactivity and eligible decode errors within its own retry budget.
   The final plain-text briefing fallback has its own timeout and skips retries.
   [Agent retry loop](../../../../submodules/daedalus-agent/builder/runtime/src/agent.rs)
 
-Check both the first request's classification event and subsequent reuse events
-when verifying the agent/gateway contract. Confirm provider KV hits separately
+Match the served target to the Agent's attempt ID on every round. For Decision,
+also check the first classification and subsequent reuse events. Confirm KV hits separately
 using reported cached-input usage. See the [routing lifecycle](../../../../submodules/daedalus-switchyard/docs/standalone-decision-routing.md).
 For initial onboarding, compare generated environment output to real consumer
 keys and Helm precedence, then verify the relevant protocol through the consumer.
@@ -156,24 +161,27 @@ merely to validate a skill edit.
   agent through the built gateway using deterministic synthetic provider/judge
   peers or an authorized isolated equivalent. If unavailable, state the missing
   end-to-end evidence instead of equating two mock suites with it.
-- Parent `scripts/check_effort_boundary.py` (relative to this skill) exercises
-  built agent -> gateway -> synthetic classifier/provider using selected route
-  defaults and loopback endpoints. Pass `--routes` and both binary paths on a
-  compatible host. For a composed profile, first flatten the explicitly selected
-  file with Switchyard `scripts/render_routes.py <profile> <temporary-output>
-  --compose-only`, then pass that output to `--routes`. The synthetic provider
-  speaks Chat and native Responses, so
+- Parent `scripts/check_effort_boundary.py` (relative to this skill) runs the
+  built Agent and gateway with a loopback provider and, for Decision, a
+  synthetic classifier. Pass the selected source to `--routes` and provide
+  both binary paths. The script composes included fragments and verifies
+  that Stage makes no judge requests. The synthetic provider speaks Chat and
+  native Responses, so
   every current provider file can be selected. It compares the reasoning
   controls on the wire, including `chat_template_kwargs.reasoning_strength`
   and `chat_template_kwargs.reasoning_effort`. Check the checkpoint's template
   to determine which field the model reads.
-  Covers automatic/explicit routing, tool continuation, classifier timeout,
+  Covers automatic/explicit routing, tool continuation, classifier timeout where applicable,
   a transient upstream failure, a mid-stream upstream abort, the combined
   request count under persistent failure, malformed tool rejection, retired
   profiles and the streaming automation-planning forward with its
   correlation ID. A new retry layer or a changed gateway default fails the
   persistent-failure count; update `GATEWAY_RETRIES` only with source evidence.
   It does not validate real provider capabilities, latency, or task quality.
+- Set `SWITCHYARD_TEST_BINARY` when running the parent unit tests.
+  [The Stage test](../scripts/test_effort_boundary.py) sends the Agent's
+  exported sandbox results through that gateway and checks the effort
+  received by a loopback provider after successes, timeouts and recovery.
 - Agent `frontend/e2e/tests/responses-accumulation.spec.ts` is the built
   gateway/runtime -> worker/Redis/WebSocket -> browser and public SDK check.
   Follow its `frontend/e2e/README.md` with an explicit backend image, gateway

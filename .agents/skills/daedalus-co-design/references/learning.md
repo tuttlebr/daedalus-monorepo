@@ -1851,6 +1851,20 @@ a graph, test both admission paths and determine whether the new defaults
 justify interrupting the worker. Keep the existing graph for a controller
 upgrade unless the workload requires a change.
 
+## L076. Test the same tool receipt through routing and rendering
+
+Stage treated the words in `Timed out: False` as a failure. Two successful
+sandbox commands could raise effort. Omitting the line kept effort low but
+deprived the briefing renderer of proof that execution finished in time.
+Both Agent adapters now write `Within time limit: True` for timely commands
+and keep `Timed out: True` for timeouts. The renderer accepts the old and
+new success fields. Preserve the command's output verbatim.
+
+Check two successful commands, two actual timeouts and a fresh task in the
+same conversation. Inspect effort at the provider and run the canonical
+briefing test through collection. A rendered page alone can hide a switch
+to local recovery. [Sandbox checks](sandbox-contract.md)
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

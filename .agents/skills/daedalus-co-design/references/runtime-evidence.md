@@ -143,9 +143,11 @@ Inspect only the fields needed to test an explanation.
   counts only unique matches to a gateway status. A retry gets a new Agent
   attempt ID. Several attempts can belong to one failed run, including HTTP
   200 responses. Inspect `run_failed` phase and error kind, model decode and
-  finish events, classification, target reuse and fallback. Failure kinds and
-  HTTP codes can describe the same failure. Classifier tokens measure a
-  different request from the answering model's input.
+  finish events and fallback. `gateway_2xx_targets` counts known
+  `selected_model` values on uniquely matched HTTP 2xx attempts, including
+  attempts in failed runs. For Stage, check the target again after each tool
+  result. For Decision, check the opening classification and target reuse.
+  Classifier tokens measure a different request from the answering model's input.
 - Check the decision service, autonomous worker, stream workers and dependencies
   separately. Compare their outcomes to the Agent's receipts. Join only on
   propagated IDs. If none are available, keep service counts separate.
@@ -162,7 +164,7 @@ coverage. A quiet window cannot establish that a defect is fixed.
 
 Inspect partial runs as well as paired failures. Join the worker job to
 `run_started` and the first `model_call_started` to Switchyard by
-`correlation_id`. Check for a decision or reused target, an HTTP status,
+`correlation_id`. Check the selected target, any classifier event, HTTP status,
 `model_first_event`, retries and tool starts. A cancellation recorded as
 HTTP 499 at the run deadline can follow a long upstream wait. Compare a
 working route in the same window. A worker reporting a busy lease and SSE

@@ -72,6 +72,9 @@ observations. A completed run alone cannot establish answer quality.
 
 - Task classifications are **low, high, max**. `uncertain` is a fallback
   signal. `daedalus` is automatic routing. Public `none` is retired.
+- Read the automatic route type before looking for a classifier. The blended
+  profile uses Stage to choose between local low and high on each request.
+  Only explicit max goes to Together. Decision profiles classify once per run.
 - Classifications, public passthrough aliases and provider-native reasoning
   values are separate. Generic validation or explicit provider aliases may
   support additional levels. Preserve intentional provider differences.

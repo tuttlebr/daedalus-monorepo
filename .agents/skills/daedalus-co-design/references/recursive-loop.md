@@ -8,6 +8,11 @@ Its small fixture suite and route expectations establish a narrow routing
 comparison; use representative agent tasks before promoting a policy as an
 end-to-end improvement.
 
+Use `--probe-only` for a Stage profile such as `routes_blended.toml`.
+The scalar optimizer requires a `decision_api` classifier. Check authorization
+before probing. The live checks include every explicit alias, so max uses
+Together credits even when automatic traffic stays local.
+
 The executable learner is `scripts/co_design_loop.py` (Python 3.11+). It runs on
 demand, never on a schedule. Each iteration evaluates the current incumbent,
 asks the answering LLM for one classifier edit using development results and

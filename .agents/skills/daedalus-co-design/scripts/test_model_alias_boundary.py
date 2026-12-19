@@ -1,4 +1,4 @@
-"""Cross-check the agent's model aliases against every discovered provider file.
+"""Cross-check Agent and Hindsight model aliases against discovered provider files.
 
 Run with Python 3.12 and PyYAML. No service, binary or credential access. This
 checks that configured and documented aliases resolve on whichever provider is
@@ -17,6 +17,8 @@ from route_source import compose_routes
 ROOT = Path(__file__).resolve().parents[4]
 AGENT = ROOT / "submodules/daedalus-agent"
 GATEWAY = ROOT / "submodules/daedalus-switchyard"
+HINDSIGHT = ROOT / "submodules/daedalus-hindsight"
+BACKGROUND_ALIAS = "daedalus/low"
 # A gateway alias, not a path, image or Secret reference such as daedalus/values.yaml.
 ALIAS = re.compile(r"(?<![\w./-])daedalus(?:/[a-z_]+)?(?![\w/-]|\.\w)")
 
@@ -62,6 +64,36 @@ class ModelAliasBoundaryTest(unittest.TestCase):
             self.assertTrue(aliases, f"{name} names no gateway alias")
             for alias, number in sorted(aliases):
                 self.assert_served(alias, f"{name}:{number}")
+
+    def test_blended_background_alias_is_fixed_and_local(self):
+        self.assert_served(BACKGROUND_ALIAS, "background tasks")
+        config = tomllib.loads(compose_routes(GATEWAY / "routes_blended.toml"))
+        aliases = {route["id"]: route for route in config["routes"].values()}
+        route = aliases[BACKGROUND_ALIAS]
+        self.assertEqual((route["type"], route["target"]), ("passthrough", "low"))
+        self.assertEqual(config["targets"][route["target"]]["llm_client"], "local")
+
+    def test_hindsight_background_defaults_match_the_gateway_alias(self):
+        # Public CI leaves the private submodule empty. A populated checkout
+        # must include both the chart and the example configuration.
+        if not HINDSIGHT.is_dir() or not any(HINDSIGHT.iterdir()):
+            self.skipTest("Hindsight submodule is not checked out")
+        chart = HINDSIGHT / "charts/daedalus-hindsight/values.yaml"
+        settings = yaml.safe_load(chart.read_text())["hindsight"]["api"]["env"]
+        examples = dict(
+            line.split("=", 1)
+            for line in (HINDSIGHT / ".env.example").read_text().splitlines()
+            if line.startswith("HINDSIGHT_API_") and "=" in line
+        )
+        for role in ("RETAIN_LLM", "CONSOLIDATION_LLM", "MENTAL_MODEL_REFRESH_LLM"):
+            key = f"HINDSIGHT_API_{role}_MODEL"
+            self.assertEqual(settings[key], BACKGROUND_ALIAS)
+            self.assertEqual(examples[key], settings[key])
+        for role in ("LLM", "VLM"):
+            key = f"HINDSIGHT_API_{role}_MODEL"
+            self.assertEqual(settings[key], "daedalus")
+            self.assertEqual(examples[key], settings[key])
+            self.assert_served(settings[key], key)
 
 
 if __name__ == "__main__":

@@ -101,13 +101,21 @@ class LoopTests(unittest.TestCase):
             peer.server_close()
             thread.join(timeout=2)
 
-    def test_every_provider_supports_the_classifier_edit_contract(self):
+    def test_classifier_edits_are_limited_to_decision_profiles(self):
         self.assertTrue(ROUTES)
         self.assertEqual(set(loop.CLASSIFICATIONS), {"low", "high", "max"})
         for path in ROUTES:
             with self.subTest(provider=path.name):
                 source = loop.compose_routes(path)
                 before = loop.tomllib.loads(source)
+                if path.name == "routes_blended.toml":
+                    self.assertEqual(before["routes"]["stage"]["type"], "stage_router")
+                    self.assertNotIn("classifier", before["routes"]["stage"])
+                    with self.assertRaisesRegex(ValueError, "missing classifier section"):
+                        loop.apply_edit(source, {
+                            "field": "choices.low.criteria", "value": "Synthetic rule.", "reason": "test",
+                        })
+                    continue
                 self.assertEqual(set(before["routes"]["stage"]["classifier"]["choices"]), set(loop.CLASSIFICATIONS))
                 for level in loop.CLASSIFICATIONS:
                     updated = loop.tomllib.loads(loop.apply_edit(source, {
@@ -409,6 +417,9 @@ class LoopTests(unittest.TestCase):
                     loop.compose_routes(path), "http://localhost:123/v1", "http://localhost:456/v1"
                 )
                 config = loop.tomllib.loads(source)
+                if path.name == "routes_blended.toml":
+                    self.assertNotIn("http://localhost:456", source)
+                    self.assertNotIn("classifier", config["routes"]["stage"])
                 self.assertEqual(set(config["targets"]), set(loop.tomllib.loads(loop.compose_routes(path))["targets"]))
                 for level in config["targets"]:
                     self.assertEqual(config["targets"][level]["model"], "daedalus/" + level)
@@ -425,6 +436,8 @@ class LoopTests(unittest.TestCase):
             )
             (root / "switchyard-test--current.stdout").write_text(
                 f'correlation_id="{cid}" event="decision_api_classified" selected_target=low\n'
+                f'status=200 selected_model="high" correlation_id="{cid}" error="selected_model=max"\n'
+                f'status=503 error=private correlation_id="{cid}" selected_model=max\n'
             )
             rows = [
                 {"call_id": "probe-a", "run_id": "run-a"},
@@ -434,6 +447,8 @@ class LoopTests(unittest.TestCase):
             self.assertTrue(results[0]["joined"])
             self.assertFalse(results[1]["joined"])
             self.assertEqual(results[0]["gateway"][0]["selected_target"], "low")
+            self.assertEqual(results[0]["gateway"][1]["selected_target"], "high")
+            self.assertEqual(len(results[0]["gateway"]), 2)
 
 
 if __name__ == "__main__":

@@ -38,6 +38,22 @@ class RunSummaryTest(unittest.TestCase):
             "".join(f"2026-12-01T00:00:00Z {row}\n" for row in records)
         )
 
+    def test_served_tiers_use_matched_success_summaries_without_a_classifier(self):
+        self.log("backend", [
+            event("run_started"),
+            event("model_call_started", correlation_id=ATTEMPT),
+            event("model_call_started", correlation_id=OTHER),
+            event("run_finished", outcome="completed"),
+        ])
+        self.log("switchyard", [
+            f'algorithm="stage_router" correlation_id="{ATTEMPT}" target=low',
+            f'status=200 selected_model="high" correlation_id="{ATTEMPT}" error="selected_model=max"',
+            f'status=503 selected_model=low correlation_id="{OTHER}"',
+            f'status=200 selected_model=max correlation_id="dc-{"c" * 64}"',
+        ])
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["gateway_2xx_targets"], {"high": 1})
+
     def test_gateway_200_does_not_mask_failed_agent_or_disclose_content(self):
         self.log(
             "backend",

@@ -1,6 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The local decision model selects a generation tier. The blended profile sends `max` requests to Together and keeps `low` and `high` on the local Dynamo frontend.
+On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The blended profile chooses between two effort levels on the same local Inkling model. Only the explicit `daedalus/max` alias sends a request to Together.
 
 ## System overview
 
@@ -14,14 +14,13 @@ flowchart TD
         stream -->|open SSE request| agent["Rust agent runtime"]
         web <-->|website sign-in and private view| agent
         stream -->|persist output| redis
-        auto["Python autonomous worker"] -->|scheduled request| agent
+        auto["Python autonomous worker"] -->|scheduled run · fixed low| agent
         auto -->|leases and results| redis
         agent -->|request or continuation with tool results| router["Switchyard"]
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
-    router -->|automatic classification| judge["Decision API · Nemotron 3.5 Decision"]
-    router -->|max| together["Together"]
+    router -->|explicit max| together["Together"]
     router -->|low and high| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
@@ -80,10 +79,11 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 
 ```mermaid
 flowchart TD
-    router["Switchyard"] -->|automatic classification| judge["Decision API · SGLang · Nemotron 3.5 Decision 8B NVFP4 · GB10"]
-    judge -->|load checkpoint| decisionCache[("Retained local model cache")]
-    router -->|max| together["Together · Inkling-2-Small"]
+    router["Switchyard · stage router"] -->|explicit max| together["Together · Inkling-2-Small"]
     router -->|low and high · inkling-codex| front
+    subgraph standby["Available for rollback and other profiles"]
+        judge["Decision API · Nemotron 3.5 Decision 8B on GB10"] -->|load checkpoint| decisionCache[("Retained local model cache")]
+    end
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
@@ -98,18 +98,26 @@ flowchart TD
     end
 ```
 
-Switchyard sends text from each new automatic task to the [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml).
-SGLang serves `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the GB10 in
-`daedalus-06`. The pod requests 24 GiB of memory and loads the checkpoint from
-a separate 40 GiB local volume. Switchyard checks the served ID and fits the
-classifier input to the 16,384-token context. The answering model receives
-the full request.
+The [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml)
+starts automatic requests on `low` and examines the recent tool history on
+each continuation. Repeated timeouts can raise effort to `high`. The router
+does not hold that choice for later calls. The Agent keeps its conversation
+cache key. It marks timely sandbox commands with `Within time limit: True`
+so Stage can distinguish them from timeouts. Automatic routing and its
+availability fallback stay local.
 
-The Agent carries the selected tier across tool calls. Explicit aliases such
-as `daedalus/low` bypass classification. Images, uncertain decisions and
-classifier failures select `high` on the automatic route. When Switchyard
-selects `max`, tool definitions and results can reach Together.
-[Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
+The Agent maps explicit effort profiles to [passthrough aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml).
+The backend uses `daedalus/low` for autonomous worker runs. Interactive plan
+previews use the main automatic route. A user who wants deeper reasoning from
+the first call can choose `high`. Choosing `max` sends the request, including
+any attached tool definitions and results, to Together.
+
+The [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
+remains deployed for rollback and profiles that use a classifier. The active
+blended route makes no calls to it. SGLang serves
+`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the GB10 in `daedalus-06`.
+The pod still requests 24 GiB of memory and loads the checkpoint from its
+40 GiB local volume.
 
 The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
 streams all three tiers. For `max`, Switchyard translates the request to
@@ -157,7 +165,8 @@ flowchart TD
     agent -->|vector search| vectors
     agent -.->|optional reranking| rank["Nemotron 3.5 Rerank 8B · NVFP4"]
     agent -->|identity-scoped recall and retention| memory["Hindsight API"]
-    memory -->|text and vision requests| router["Switchyard · automatic routing"]
+    memory -->|retain, consolidation, refresh · fixed low| router["Switchyard"]
+    memory -->|interactive reflect and vision · automatic| router
     memory --> memdb[("PostgreSQL with vector storage")]
     memory -->|Nemotron adapter| embed
     memory -->|LiteLLM adapter| rank
@@ -172,7 +181,11 @@ Hindsight stores memories in PostgreSQL and calls the Nemotron services for embe
 
 The Agent reads up to two knowledge pages per chat request. Automatic fact recall asks Hindsight to rerank at most 64 candidates. Explicit searches keep their configured budget. The Hindsight API splits local Nemotron jobs larger than 64 pairs into batches of 32 so chat requests can run during a long refresh. The same Context reranker serves both paths. [Reranking settings](../submodules/daedalus-hindsight/docs/local-text-routing.md#interactive-recall-and-shared-reranking)
 
-The Hindsight API pod also selects Switchyard’s automatic `daedalus` route for its own model calls. This covers the primary model, retention, consolidation, page refresh and vision. In the blended profile, a text request classified as `max` can reach Together. A role’s reasoning setting does not pin the destination. Check the [role configuration](../submodules/daedalus-hindsight/docs/local-text-routing.md) before relying on local processing.
+Hindsight sends text retention, consolidation and mental-model refresh to
+`daedalus/low`. Interactive reflect inherits the main `daedalus` setting.
+The separate vision setting also uses `daedalus`. All these paths stay local
+on the blended profile. Check the [role settings](../submodules/daedalus-hindsight/docs/local-text-routing.md)
+and the destination behind each alias when changing profiles.
 
 ## Where files and chat state persist
 

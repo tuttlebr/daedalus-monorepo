@@ -124,7 +124,9 @@ that leads to a code prompt. Replace the field before filling and verify
 that no input reaches its replacement. Check that passive updates cannot
 keep an unattended session alive.
 
-Check the Agent's tool receipts as well as the answer. The offline
+Check the Agent's tool receipts as well as the answer. For execution metadata
+changes, test both the [router and briefing renderer](learning.md#l076-test-the-same-tool-receipt-through-routing-and-rendering).
+Keep timing, exit status and truncation independent. The offline
 `render-html` test cannot establish live browser access.
 
 ## Exploration v2 boundary

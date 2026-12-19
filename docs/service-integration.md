@@ -15,7 +15,9 @@ sequenceDiagram
     participant Tool as Context or Sandbox API
     UI->>Agent: Authenticated chat request (SSE)
     Agent->>Gateway: History and available tool schemas
-    opt Automatic daedalus route
+    alt Blended automatic route
+        Gateway->>Gateway: Evaluate recent history locally
+    else Automatic route with a task classifier
         Gateway->>Judge: Classify the whole task
         Judge-->>Gateway: Category or fallback signal
     end
@@ -26,7 +28,8 @@ sequenceDiagram
     Tool-->>Agent: Result and source or execution metadata
     Agent->>Gateway: History including tool result
     Note over Agent,Gateway: The continuation carries the serving target
-    Gateway->>Model: Continue on the selected target
+    Note over Gateway: Stage evaluates the result. A task classifier reuses the target.
+    Gateway->>Model: Continue on the resulting target
     Model-->>Gateway: Streamed answer
     Gateway-->>Agent: Answer events
     Agent-->>UI: Run events and completion
@@ -65,7 +68,7 @@ setup instead needs that provider's actual credential. Frontend application API
 keys authenticate a different API and should not be sent to the gateway.
 
 Omitting `model_profile` uses the configured main model. It enables automatic
-classification only when that model resolves to the gateway's automatic route.
+routing only when that model resolves to the gateway's automatic route.
 The full workflow maps `low`, `high` and `max` to explicit aliases. The minimal
 local workflow has no explicit profile map. Additional generic Agent effort
 labels do not create gateway routes.
@@ -74,32 +77,27 @@ Before upgrading, move callers that specify `instant` to `low` or automatic
 routing and let queued and in-flight requests finish. Update the Agent workflow
 before Switchyard. Both gateway versions serve the three retained aliases.
 
-In Switchyard, select a root `routes_*.toml` file and follow its includes. All
-shipped profiles include [the Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml).
-Switchyard checks that the Decision API serves
-`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` and reads its context limit.
-The [gateway patch](../submodules/daedalus-switchyard/patches/decision-api-nemotron.patch)
-counts the trained decision prompt and verifies the scored token count.
-Deploy the gateway image, classifier fragment and decision checkpoint together.
-Elephant, Groundhog and Bison have separate fragments for custom profiles.
+Select a root `routes_*.toml` file in Switchyard and follow its includes.
+Explicit aliases bypass the automatic policy. Check the provider and its
+reasoning settings for each target, including fallbacks.
 
-The [shared policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
-assigns greetings, simple facts, routine lookups, summaries and small edits
-to `low`. Work that needs judgment across sources or constraints uses
-`high`. Exceptional reasoning and high-impact decisions use `max`.
-The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
-keeps `low` and `high` on local Dynamo and uses Together for `max`. Check the
-selected profile for hosted clients, model IDs and reasoning settings. The
-[routing checks](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md#check-a-routing-change)
-cover category choices and describe how to check the same tasks through the Agent.
+The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
+uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
+Automatic requests start at local `low` effort. On later calls the router
+can raise effort to local `high`, for example after repeated tool timeouts.
+A difficult first request can use `daedalus/high` directly. Only
+`daedalus/max` selects Together. The normal Agent task and cache headers
+remain valid across both routing policies. The backend's optional autonomous
+model override can pin worker runs to `daedalus/low`.
 
-An automatic task uses the separately deployed decision service for its initial
-choice. Tool continuations reuse the target and skip the judge. Classification
-failure selects the configured default. Explicit aliases bypass classification.
-The Decision API accepts text and JSON. For image requests, Switchyard
-skips scoring and forwards the original input to the default answering model.
-Trimming classifier input also preserves the full answering request. See
-[decision routing](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md).
+The other shipped profiles use the [Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
+and [task policy](../submodules/daedalus-switchyard/config/routing/four-category.toml).
+Switchyard checks the Decision API's model and context, fits the classification
+prompt and reuses the served tier across task continuations. On those profiles,
+images and classifier failures go to the configured default. The answering
+model receives the full request. Use the [classifier checks](../submodules/daedalus-switchyard/docs/standalone-decision-routing.md#check-a-routing-change)
+only with a Decision profile. Test Stage with tool sequences and fresh requests
+in the same conversation.
 
 For a Dynamo-backed target, trace the configured base URL to the shared
 inference gateway or the model's frontend Service. Match its served model ID
@@ -224,12 +222,10 @@ returned inside the chat deadline as well as the
 Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.
 Before enabling memory, check the model for each Hindsight role against the
-selected gateway routes. The chart's default aliases for text and vision are
-absent from the shipped Switchyard profiles. Check role overrides too.
-The automatic `daedalus` route can select a hosted model even when a role
-requests low reasoning. Check which providers the deployment permits for
-each role, including fallback. Where a role requires local processing, verify
-a fixed local destination and test what happens when it fails. Redis chat
+selected gateway routes. The chart uses `daedalus/low` for text retention,
+consolidation and mental-model refresh. Interactive reflect and vision use
+`daedalus`. Check private overrides and every reachable provider, including
+fallback. A role's reasoning setting alone cannot enforce locality. Redis chat
 history, Milvus documents and Hindsight memory have separate retention rules.
 [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md)
 
@@ -367,9 +363,10 @@ Use the last successful step to narrow a problem before changing configuration:
 | Symptom | Start with |
 | --- | --- |
 | Chat is queued but never reaches the backend | Frontend admission, Redis queue and stream-worker logs |
-| Classification finishes but no model event arrives | Join `model_call_started` to Switchyard by correlation ID. Check the selected provider and compare the effective `DAEDALUS_LLM_TIMEOUT` with the Agent's 30-minute run deadline. Stream keepalives can continue while the provider is silent. |
+| Routing finishes but no model event arrives | Join `model_call_started` to Switchyard by correlation ID. Check the selected provider and compare the effective `DAEDALUS_LLM_TIMEOUT` with the Agent's 30-minute run deadline. Stream keepalives can continue while the provider is silent. |
 | Backend is ready but model calls fail | Effective model URL, API type, alias and gateway/provider credentials |
-| Explicit aliases work but automatic routing always falls back | Decision-service discovery, tokenizer and classifier deadline |
+| Successful commands raise effort on Stage | Inspect the actual tool output for negated timeout text and check the configured hold period |
+| A Decision profile always falls back | Decision-service discovery, tokenizer and classifier deadline |
 | A direct gateway client expects JSON but receives events | Consume SSE, or use the Agent compatibility API's non-streaming run response |
 | Curated search works but new documents do not appear | Refresh Job completion, source status, NV-Ingest and collection generation |
 | Curated search works but private uploads fail | Agent upload settings, user-scoped collection metadata and object storage |
@@ -385,8 +382,9 @@ repair, repeat the task that failed.
 Deploy from each owning repository. Agent, Switchyard, Sandbox and Context
 build and publish the selected images they maintain. Hindsight reconciles its
 pinned chart and checks database storage. Dynamo takes a values file and builds
-images when its recipe calls for them. Configure the model and decision services,
-the Context components and the sandbox APIs your workflow needs. Then give the
+images when its recipe calls for them. Configure the models,
+Context components and sandbox APIs your workflow needs. A classifier profile
+also needs its decision service. Then give the
 Agent their endpoints and credentials. Select Context dependencies explicitly.
 Its Compose file defines images for the Kubernetes deployment.
 

@@ -12,6 +12,7 @@ ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # The Agent hashes each run ID and model-call number into a distinct attempt ID.
 CORRELATION = re.compile(r'\bcorrelation_id="(dc-[0-9a-f]{64})"')
 STATUS = re.compile(r"\bstatus=([1-5][0-9]{2})\b")
+SERVED = re.compile(r'\bselected_model="?(low|high|max|medium|xhigh|instant)"?(?=\s|$)')
 OUTCOMES = ("completed", "failed", "cancelled", "disconnected")
 FAILURES = (
     "application",
@@ -76,7 +77,8 @@ def summarize(directory):
         summary = line.partition(" error=")[0]
         attempt, status = CORRELATION.search(summary), STATUS.search(summary)
         if attempt and status:
-            gateway[attempt[1]].append(int(status[1]))
+            served = SERVED.search(summary)
+            gateway[attempt[1]].append((int(status[1]), served[1] if served else None))
 
     runs = defaultdict(list)
     attempts = Counter()
@@ -103,6 +105,7 @@ def summarize(directory):
 
     outcomes, failures, signals, joins = Counter(), Counter(), Counter(), Counter()
     latencies = defaultdict(list)
+    targets = Counter()
     for events in runs.values():
         starts = [f for f in events if f["event"] == "run_started"]
         ends = [f for f in events if f["event"] == "run_finished"]
@@ -146,9 +149,13 @@ def summarize(directory):
                 elif len(statuses) > 1 or attempts[attempt] > 1:
                     joins["ambiguous"] += 1
                 else:
-                    joins[f"http_{statuses[0]}"] += 1
-                    if 200 <= statuses[0] < 300 and outcome == "failed":
-                        joins["2xx_attempts_in_failed_runs"] += 1
+                    status, served = statuses[0]
+                    joins[f"http_{status}"] += 1
+                    if 200 <= status < 300:
+                        if served:
+                            targets[served] += 1
+                        if outcome == "failed":
+                            joins["2xx_attempts_in_failed_runs"] += 1
 
     return {
         "coverage": coverage,
@@ -161,6 +168,7 @@ def summarize(directory):
         "run_failure_signals": failures,
         "events_in_paired_runs": signals,
         "gateway_attempts": joins,
+        "gateway_2xx_targets": targets,
     }
 
 

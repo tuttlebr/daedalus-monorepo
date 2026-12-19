@@ -435,7 +435,8 @@ def sandbox_routes(source, relay_url, decision_url, relay_token="synthetic-test"
         )
     for level in config["targets"]:
         replace("targets." + level, "model", "daedalus/" + level)
-    replace("routes.stage.classifier", "base_url", decision_url)
+    if "classifier" in config["routes"]["stage"]:
+        replace("routes.stage.classifier", "base_url", decision_url)
     tomllib.loads(source)
     return source
 
@@ -942,6 +943,7 @@ def correlate(capture_path, rows):
             if not file.name.startswith("switchyard-"):
                 continue
             for line in file.read_text(errors="replace").splitlines():
+                line = line.partition(" error=")[0]
                 if not any(
                     re.search(
                         r'correlation_id["=: ]+"?' + re.escape(i) + r'[" ,}]', line
@@ -950,7 +952,7 @@ def correlate(capture_path, rows):
                 ):
                     continue
                 target = re.search(
-                    r'selected_target["=: ]+"?(max|xhigh|high|medium|low|instant)\b',
+                    r'\bselected_(?:target|model)["=: ]+"?(max|xhigh|high|medium|low|instant)(?=[" ,}]|$)',
                     line,
                 )
                 event = re.search(r'event["=: ]+"?([a-z_]+)', line)
@@ -1068,8 +1070,11 @@ def main():
     key = secret(args.api_key_file)
     cases = load_cases(args.cases)
     source = compose_routes(args.routes)
-    choices = tomllib.loads(source)["routes"]["stage"]["classifier"]["choices"]
-    if set(choices) != set(CLASSIFICATIONS):
+    stage = tomllib.loads(source)["routes"]["stage"]
+    choices = stage.get("classifier", {}).get("choices", {})
+    if not args.probe_only and not choices:
+        parser.error("classifier optimization requires a decision_api profile")
+    if choices and set(choices) != set(CLASSIFICATIONS):
         parser.error(
             f"align the selected classifier to {', '.join(CLASSIFICATIONS)} before optimization"
         )
