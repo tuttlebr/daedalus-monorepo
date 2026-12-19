@@ -189,10 +189,14 @@ def responses_reply(body, malformed):
 
 
 def effort(payload):
-    """Provider-native effort; some targets leave the provider's default in effect."""
-    if "reasoning_effort" in payload:
-        return payload["reasoning_effort"]
-    return (payload.get("reasoning") or {}).get("effort")
+    """Keep the wire location of each reasoning control when comparing requests."""
+    template = payload.get("chat_template_kwargs") or {}
+    return (
+        payload.get("reasoning_effort"),
+        (payload.get("reasoning") or {}).get("effort"),
+        template.get("reasoning_effort"),
+        template.get("reasoning_strength"),
+    )
 
 
 def tool_results(payload):
@@ -627,6 +631,7 @@ def check(agent_binary, gateway_binary, routes_path):
                     assert payload.get("stream") is True, payload
                     target = config["routes"]["stage"]["classifier"]["choices"]["low"]["target"]
                     assert payload["model"] == config["targets"][target]["model"]
+                    assert effort(payload) == effort(config["targets"][target]["extra_body"])
                     assert (
                         payload.get("response_format")
                         or (payload.get("text") or {}).get("format")

@@ -103,6 +103,15 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   provider translation changes. The recorded mapping is evidence, not a default
   or recommendation.
 
+On December 19, 2026, the blended profile sent three Muse strengths to the
+same model. The synthetic provider check read all three as unset because it
+only inspected Chat and Responses effort fields. Compare template controls at
+their original paths on both the first request and tool continuations. A
+change from `reasoning_strength` to `reasoning_effort` can leave a model using
+its default even when the values match. Recheck the pinned chat template and
+the serving runtime when changing checkpoints.
+[Regression cases](../scripts/test_effort_boundary.py)
+
 ## L004: selectable route variants need independent classifier consistency checks
 
 - **Status:** historical source inconsistency, reconciled by the variant checks
@@ -1808,6 +1817,39 @@ Use Hindsight's scoped staleness flag for each model. A project page can
 stay current as unrelated observations arrive. When a full-mode page edit
 queues its own refresh, follow that operation and check the resulting body
 before retrying. [Memory checks](hindsight-contract.md)
+
+## L074. Test the transition from reasoning to an answer with tools available
+
+On December 19, 2026, short Muse answers passed direct checks without tools
+and sometimes repeated their opening words through the Agent. The same
+failure appeared on the Dynamo frontend with one unused tool. A replay of
+the installed parsers reproduced it when a chunk contained both the last
+reasoning tokens and the start of the answer. The next chunk let a second
+parser emit the prefix again. An experimental Muse frontend correction
+left answer text with the reasoning parser and preserved the separate path
+for tool calls. Test exact text, including intended repetitions, across
+these splits whenever a parser or speculative decoding setting changes.
+
+The user rejected Muse on answer quality after these transport checks passed
+and requested the previous Inkling configuration. Keep transport checks
+separate from the user's quality review. Before proposing another change to
+the active model, compare representative tasks against the restored baseline.
+
+The same rollout exposed queueing that single-request tests missed.
+Compare running and waiting request counts while a long Agent turn and
+short requests share the worker. The first-event timeout includes time in
+that queue. [Check concurrency before changing deadlines](dynamo-contract.md#verify-the-consumer-path).
+
+## L075. Keep the graph origin separate from the controller version
+
+On December 19, 2026, an operator upgrade from Dynamo 1.6.0 through 1.7.1
+to 1.8.0 left the graph's origin at 1.6.0. A server-side dry run of an
+update kept the original spec. A create with a fresh name assigned the new
+origin. The [chart upgrade notes](https://github.com/ai-dynamo/dynamo/blob/v1.8.0/deploy/helm/charts/platform/README.md)
+explain how origin controls probe and environment defaults. Before recreating
+a graph, test both admission paths and determine whether the new defaults
+justify interrupting the worker. Keep the existing graph for a controller
+upgrade unless the workload requires a change.
 
 ## Q002: open findings and decisions
 

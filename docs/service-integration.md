@@ -390,6 +390,12 @@ the Context components and the sandbox APIs your workflow needs. Then give the
 Agent their endpoints and credentials. Select Context dependencies explicitly.
 Its Compose file defines images for the Kubernetes deployment.
 
+For a [Dynamo Operator upgrade](../submodules/daedalus-dynamo/README.md#upgrade-the-dynamo-operator),
+keep the model release in place. The operator reconciles existing graphs and
+their adapters. Recreating a graph changes which operator defaults it inherits.
+Check the served IDs, context limits and tool continuation through Switchyard
+and the Agent after the controller rollout.
+
 Update both ends of each network connection: backend egress and provider ingress,
 including their actual namespaces, labels and ports. Service environment variables
 do not generate those policies. Preserve existing NodePorts, ingress routes and

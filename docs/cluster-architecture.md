@@ -83,13 +83,13 @@ flowchart TD
     router["Switchyard"] -->|automatic classification| judge["Decision API · SGLang · Nemotron 3.5 Decision 8B NVFP4 · GB10"]
     judge -->|load checkpoint| decisionCache[("Retained local model cache")]
     router -->|max| together["Together · Inkling-2-Small"]
-    router -->|low and high| front
+    router -->|low and high · inkling-codex| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
         gw -->|catalog route| catalog["Model catalog"]
         front["NVIDIA Dynamo CPU frontend"] -->|TCP requests| worker["vLLM · Inkling-2-Mini"]
-        adapter["DynamoModel · inkling-codex"] -->|Dynamo operator loads LoRA| worker
+        adapter["DynamoModel · inkling-codex"] -->|Dynamo Operator 1.8.0 loads LoRA| worker
         worker -->|tensor parallelism of 2| gpu["2 × NVIDIA L40S"]
         mx["ModelExpress"] --> mxredis[("Redis")]
         mx -->|stage weights| cache[("Shared NFS model cache")]
@@ -111,13 +111,23 @@ classifier failures select `high` on the automatic route. When Switchyard
 selects `max`, tool definitions and results can reach Together.
 [Routing policy](../submodules/daedalus-switchyard/config/routing/four-category.toml)
 
-The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml) streams all three tiers. For `max`, Switchyard translates the request to Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` without setting a reasoning effort.
+The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
+streams all three tiers. For `max`, Switchyard translates the request to
+Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` with
+`reasoning_effort` set to `high`.
 
-Both local tiers call the Dynamo frontend's Responses API directly. The `low` tier selects the `inkling-codex` adapter and `high` selects the base `thinkingmachines/Inkling-2-Mini` model. Both request `high` through `chat_template_kwargs.reasoning_effort`. The separate inference Gateway sends model listings to the catalog and routes both the base model and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+Both local tiers call the Dynamo frontend's Responses API directly. They
+select `inkling-codex` on `thinkingmachines/Inkling-2-Mini` and set
+`chat_template_kwargs.reasoning_effort` to `low` or `high` to match the tier.
+Switchyard reports a 524,288-token context window for both. The inference
+Gateway sends model listings to the catalog and routes both the base model
+and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 
-The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. The Dynamo operator manages this deployment. The vLLM worker uses the default Kubernetes scheduler. KAI Scheduler, Grove and LeaderWorkerSet are also installed. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs.
+The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. Dynamo Operator 1.8.0 runs in `dynamo-system` and reconciles the Inkling graph in `daedalus-dynamo`. The graph retains its 1.6.0 operator origin, which preserves its existing probe and environment defaults. The [model recipe](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) selects the serving images independently.
+
+The default Kubernetes scheduler places Inkling's vLLM worker. The cluster also runs KAI Scheduler v0.19.1, Grove v0.2.1-beta1 and LeaderWorkerSet. Grove manages gang recovery for workloads that use PodCliqueSets. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs. [Controller versions and upgrade path](../submodules/daedalus-dynamo/README.md#upgrade-the-dynamo-operator)
 
 Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached prompt prefixes. Its L40S build uses SM89 shared-loop attention and a BF16 KV cache. The worker mounts rank-32 LoRA settings from a ConfigMap and applies a checksum-verified patch to add adapter results directly to contiguous BF16 outputs. The worker also loads the checkpoint’s three-layer DSpark draft. It proposes seven tokens at a time for the selected target to verify. The scheduler runs one batch of up to 8,192 tokens at a time. Four sessions can share it. The shared weight files stay unchanged. [L40S TP2 recipe](https://github.com/tuttlebr/daedalus-dynamo/blob/main/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) · [Runtime and attention kernels](https://github.com/tuttlebr/daedalus-dynamo/blob/main/runtime/inkling-2-mini/README.md)
 

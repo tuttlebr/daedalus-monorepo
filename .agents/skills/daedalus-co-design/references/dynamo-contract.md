@@ -21,6 +21,11 @@ limit and KV allocation as applicable. [Recipe guide](../../../../submodules/dae
 
 ## Verify the consumer path
 
+- For [operator upgrades](../../../../submodules/daedalus-dynamo/README.md#upgrade-the-dynamo-operator),
+  distinguish the running controller, the graph's operator origin and the
+  images selected by the serving recipe. Compare graph and pod identities,
+  adapter readiness and the caller's model discovery before and after.
+  [Existing and new graphs can inherit different defaults](learning.md#l075-keep-the-graph-origin-separate-from-the-controller-version)
 - `make check-recipe "$recipe"` lints and renders the selected recipe locally.
   For a shared chart or layer, include another affected recipe. Use the
   [maintainer workflow](../../../../submodules/daedalus-dynamo/skills/daedalus-dynamo-maintainer/SKILL.md)
@@ -33,6 +38,16 @@ limit and KV allocation as applicable. [Recipe guide](../../../../submodules/dae
   A gateway-routed model can also use the [Responses smoke check](../../../../submodules/daedalus-dynamo/scripts/smoke-test-responses.py)
   with its exact advertised ID. A direct-only model may have no shared
   catalog entry.
+- If several callers share a worker, compare the old and new admission limits.
+  An Agent inactivity timeout can include time waiting for a slot. Correlate
+  the first model event with the worker's running and waiting request counts
+  before changing a timeout. Replay a long conversation alongside distinct
+  short requests and check every answer. Serving the right context length
+  and completing sequential tool checks leave concurrency untested.
+- Test a short exact answer with an unused tool available. If the first
+  words repeat, compare the frontend and Switchyard streams and replay the
+  parser with a chunk spanning the end of reasoning and start of the answer.
+  Keep intentional repetitions as a control. [Parser replay findings](learning.md#l074-test-the-transition-from-reasoning-to-an-answer-with-tools-available)
 - Collect only the serving release's frontend and relevant worker logs in
   its actual namespace, usually `daedalus-dynamo`. Join a propagated request
   ID through Switchyard and the serving frontend where available. Preserve

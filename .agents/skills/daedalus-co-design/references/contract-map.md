@@ -163,7 +163,10 @@ merely to validate a skill edit.
   file with Switchyard `scripts/render_routes.py <profile> <temporary-output>
   --compose-only`, then pass that output to `--routes`. The synthetic provider
   speaks Chat and native Responses, so
-  every current provider file can be selected.
+  every current provider file can be selected. It compares the reasoning
+  controls on the wire, including `chat_template_kwargs.reasoning_strength`
+  and `chat_template_kwargs.reasoning_effort`. Check the checkpoint's template
+  to determine which field the model reads.
   Covers automatic/explicit routing, tool continuation, classifier timeout,
   a transient upstream failure, a mid-stream upstream abort, the combined
   request count under persistent failure, malformed tool rejection, retired
