@@ -8,17 +8,76 @@ import http.client
 import io
 import json
 import os
+import stat
 import sys
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
-# Use the same credential handling and bounded, redirect-free HTTP transport as
-# the other repo-local evaluation tools. Keep imports from dirtying either skill.
-sys.dont_write_bytecode = True
-sys.path.insert(
-    0, str(Path(__file__).resolve().parents[2] / "daedalus-co-design/scripts")
-)
-from co_design_loop import endpoint, secret, wire  # noqa: E402
+MAX_BYTES = 2 * 1024 * 1024
+
+
+def secret(path):
+    # No secret value is ever included in exception messages or artifacts.
+    with Path(path).expanduser().open() as stream:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+            raise ValueError(
+                "API key file must be a regular file with mode 0600 or 0400"
+            )
+        value = stream.read(8193).strip()
+    if not value or len(value) > 8192 or any(c.isspace() for c in value):
+        raise ValueError("API key file must contain one nonempty token")
+    return value
+
+
+def endpoint(url):
+    parsed = urlsplit(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("endpoint must be an HTTP(S) URL")
+    if parsed.username is not None or parsed.query or parsed.fragment:
+        raise ValueError("endpoint must not contain credentials, query or fragment")
+    return parsed
+
+
+def wire(url, body, headers, timeout):
+    """No redirects, no implicit retries; total deadline includes streaming reads."""
+    parsed = endpoint(url)
+    cls = (
+        http.client.HTTPSConnection
+        if parsed.scheme == "https"
+        else http.client.HTTPConnection
+    )
+    connection = cls(parsed.hostname, parsed.port, timeout=timeout)
+    deadline = time.monotonic() + timeout
+    try:
+        connection.request(
+            "POST",
+            parsed.path or "/",
+            json.dumps(body).encode(),
+            {"Content-Type": "application/json", **headers},
+        )
+        response = connection.getresponse()
+        data = bytearray()
+        while True:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise TimeoutError("request deadline")
+            # HTTPResponse may own the socket after Connection: close.
+            sock = connection.sock or getattr(
+                getattr(response.fp, "raw", None), "_sock", None
+            )
+            if sock:
+                sock.settimeout(remaining)
+            chunk = response.read1(16384)
+            if not chunk:
+                break
+            data.extend(chunk)
+            if len(data) > MAX_BYTES:
+                raise ValueError("response exceeds byte budget")
+        return response.status, dict(response.getheaders()), bytes(data)
+    finally:
+        connection.close()
 
 
 def load_pairs(path):

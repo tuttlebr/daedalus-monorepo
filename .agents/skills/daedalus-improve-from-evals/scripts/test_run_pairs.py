@@ -1,7 +1,9 @@
 """Regression checks for withheld references, ambiguous grading and route failures."""
 
 import json
+import shutil
 import stat
+import subprocess  # nosec B404
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,45 @@ import run_pairs
 
 
 class PairCollectionTests(unittest.TestCase):
+    def test_standalone_runner_inspects_stdin_without_a_sibling_checkout(self):
+        with tempfile.TemporaryDirectory() as directory:
+            script = shutil.copy(run_pairs.__file__, directory)
+            result = subprocess.run(  # nosec B603
+                [sys.executable, "-I", script, "inspect", "-"],
+                input="question,output\nQ,A\n",
+                text=True,
+                capture_output=True,
+                check=True,
+            )
+            self.assertIn("1 cases, SHA-256", result.stdout)
+
+    def test_transport_never_follows_redirects_or_reads_unbounded_bodies(self):
+        with patch.object(run_pairs.http.client, "HTTPSConnection") as connect:
+            conn = connect.return_value
+            response = conn.getresponse.return_value
+            response.status = 307
+            response.getheaders.return_value = [("Location", "https://other.example")]
+            response.read1.side_effect = [b""]
+            status, _, _ = run_pairs.wire("https://app.example/v1", {}, {}, 2)
+            self.assertEqual(status, 307)
+            conn.request.assert_called_once()
+            conn.close.assert_called_once()
+            response.read1.side_effect = [b"x" * (run_pairs.MAX_BYTES + 1)]
+            with self.assertRaises(ValueError):
+                run_pairs.wire("https://app.example/v1", {}, {}, 2)
+            self.assertEqual(conn.close.call_count, 2)
+
+    def test_rejects_unsafe_inputs(self):
+        for bad in ("https://u:p@app.example/v1", "https://app.example/v1?q=x"):
+            with self.assertRaises(ValueError):
+                run_pairs.endpoint(bad)
+        with tempfile.TemporaryDirectory() as directory:
+            key = Path(directory) / "key"
+            key.write_text("fixture")
+            key.chmod(0o640)
+            with self.assertRaises(ValueError):
+                run_pairs.secret(key)
+
     def test_rerun_checks_frozen_digest_before_collecting(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

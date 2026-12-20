@@ -20,7 +20,13 @@ to the local pairs before using it. A match establishes question order only.
 Check the user, request path and run receipts before relying on any verdict.
 
 Check the latest release against `.artifacts/daedalus-co-design/ledger.md`
-and the [runtime capture](../../daedalus-co-design/references/runtime-evidence.md).
+and the serving workload. Before cluster reads export the Context checkout's
+`.env` and set an independently approved literal `EXPECTED_CONTEXT`. Verify
+the active context. Pin `--context`, namespace, container and timeout. In
+`daedalus` match the serving image digest and effective configuration to
+the changed release. Correlate run IDs with bounded logs (time, lines and
+bytes). Summarize allowed fields locally without printing raw logs, payloads
+or secrets. Record inaccessible paths and mixed versions as gaps.
 Recover the changed behavior and release checks from the relevant entry. For
 example, a scripted tool repair can prove the runtime delivered a correction.
 Measure how often the serving model repairs the call separately.

@@ -239,8 +239,15 @@ the [development dependencies](../../../../requirements-dev.txt).
 ```bash
 skill=.agents/skills/daedalus-co-design
 python3 -m unittest discover -s "$skill/scripts"
-validator="${CODEX_HOME:-$HOME/.codex}/skills/.system/skill-creator/scripts/quick_validate.py"
-if test -f "$validator"; then python3 "$validator" "$skill"; fi
+python3 - "$skill" <<'PYTHON'
+import sys
+from pathlib import Path
+import yaml
+
+path = Path(sys.argv[1])
+meta = yaml.safe_load((path / "SKILL.md").read_text().split("---", 2)[1])
+assert meta["name"] == path.name and meta["description"].strip()
+PYTHON
 git diff --check -- "$skill"
 ```
 

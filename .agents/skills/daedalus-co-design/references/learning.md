@@ -1603,7 +1603,7 @@ can carry the text fallback. A scripted provider that supplies a correct
 object cannot show whether the model put each field under the right parent.
 If the backend rejects the call before dispatch, compare the schema paths
 with the example the skill actually loaded.
-[Edition format](../../../../submodules/daedalus-agent/skills/daily-summary/references/edition-format.md)
+[Edition contract tests](../../../../submodules/daedalus-agent/builder/tests/test_daily_summary_contract.py)
 
 When a repair requires exactly one renderer call, inspect the provider's
 `parallel_tool_calls` as well as its named choice. A scripted provider that

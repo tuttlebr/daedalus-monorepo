@@ -2,9 +2,8 @@
 
 Roots: `submodules/daedalus-agent` and `submodules/daedalus-context`. Paths below
 are relative to those roots. Context supplies cooperating services, not a single
-context API. Read its `AGENTS.md` and relevant component instructions; use its
-local `operate-daedalus-context` skill for context implementation or operations.
-This shared skill coordinates consumers and owners; it does not replace that workflow.
+context API. Read its `AGENTS.md` and relevant component instructions.
+Confirm scope and side effects against its root Makefile and operations guide.
 
 ## Ownership and source map
 

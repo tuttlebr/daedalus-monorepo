@@ -27,9 +27,9 @@ limit and KV allocation as applicable. [Recipe guide](../../../../submodules/dae
   adapter readiness and the caller's model discovery before and after.
   [Existing and new graphs can inherit different defaults](learning.md#l075-keep-the-graph-origin-separate-from-the-controller-version)
 - `make check-recipe "$recipe"` lints and renders the selected recipe locally.
-  For a shared chart or layer, include another affected recipe. Use the
-  [maintainer workflow](../../../../submodules/daedalus-dynamo/skills/daedalus-dynamo-maintainer/SKILL.md)
-  for recipe changes, deployment maintenance or upstream updates.
+  For a shared chart or layer, include another affected recipe. Trace generated
+  settings to their source and check pinned release compatibility before
+  changing recipes or deployment defaults.
 - For an authorized probe, compare a synthetic completion at the serving
   frontend, through the selected Switchyard alias, and through the affected
   Agent consumer. Include the tool result and next model turn for a tool task.
