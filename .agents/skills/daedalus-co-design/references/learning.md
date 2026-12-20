@@ -739,8 +739,8 @@ The final Agent model-call IDs matched Dynamo warnings about incomplete function
 arguments. The previous and current backend images both failed on the same
 malformed Responses turn. When a briefing fails after research, join those IDs
 and check whether the renderer actually ran. Replay the rejected turn against
-both images with synthetic evidence. Verify that a correction can deliver
-validated HTML and that a second malformed reply can still produce a sourced
+both images with synthetic evidence. Verify that a late correction can deliver
+validated HTML and that exhausting the argument allowance produces a sourced
 text briefing without repeating a completed read.
 
 On December 14, a fresh proposal after unreadable arguments omitted
@@ -749,7 +749,7 @@ but the Agent disabled every tool before the next turn. Check the next request's
 tool choice alongside the rejection and the renderer execution count. Replay
 both a schema rejection and a duplicate-story rejection after an unreadable
 turn. A correctable edition needs the renderer alone, the validation feedback
-and the original evidence. Verify that a repeated failure still ends recovery.
+and the original evidence. Verify that recovery stops at the configured limit.
 [Agent briefing recovery](../../../../submodules/daedalus-agent/docs/tool-correctness.md)
 
 ## L029: route composition and provider transport reach the optimization tools
@@ -1611,6 +1611,14 @@ returned two valid calls when allowed exposed an avoidable text fallback.
 Keep a peer that ignores the limit and another that returns a different
 tool. Neither should dispatch. At the last research round, check whether
 the user still gets an answer from the receipts already collected.
+
+Count rejected proposals and executed HTML checks separately. A run can
+reach the renderer once and fall back after two unreadable repairs while
+validation attempts remain. Replay that order, then alternate unreadable
+arguments with schema failures. Verify the last correction still sees the
+draft diagnostics and that exhaustion never restarts research. For standalone
+previews, check the number of workspace collections independently of the
+model turns and confirm that a failed preview never republishes the file.
 
 ## L066. Verify a live browser action from the changed pixels
 

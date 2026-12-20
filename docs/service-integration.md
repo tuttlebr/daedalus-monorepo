@@ -146,8 +146,12 @@ precede a long gap between tool argument updates. Check the terminal response
 for the rendered edition or sourced text and verify that a retry kept the
 completed reads.
 
-When the Agent requires a single renderer repair, Switchyard carries the
-named choice and `parallel_tool_calls=false` to the selected provider.
+On each required briefing repair, Switchyard carries the named renderer
+choice and `parallel_tool_calls=false` to the selected provider.
+The Agent counts unreadable arguments and schema rejections separately
+from the six validation attempts available to each HTML delivery tool.
+For a staged page, `sandbox_html_response_tool` reports how many file
+checks remain. The model can correct the file in the same workspace.
 Check `briefing_renderer_retry` and `briefing_text_fallback` separately.
 After a final read or schema rejection, the Agent can use the remaining
 evidence for one text-only answer without repeating the research.
