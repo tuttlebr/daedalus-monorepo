@@ -1865,6 +1865,29 @@ same conversation. Inspect effort at the provider and run the canonical
 briefing test through collection. A rendered page alone can hide a switch
 to local recovery. [Sandbox checks](sandbox-contract.md)
 
+## L077. Count form submissions at the receiving site
+
+An Agent turn can fail after the website already received a request. In
+a disposable Firefox fixture the old tool loop hit its iteration limit
+after one POST. The reviewed path stopped before the POST, issued one
+after approval and reported that email confirmation was still pending.
+Count requests before and after the decision and check what the page
+actually confirms. Verify that cancellation and a second approval add
+no requests. Use the [browser checks](sandbox-contract.md#live-browser-boundary).
+
+## L078. Test the next step after a website check
+
+An automatic check can show a fully loaded page before its timer fires.
+A short same-tab wait let Firefox reach the result without resubmitting a
+form. A human check exposed a separate failure. The model offered to ask
+for help in text and finished the turn without providing a control. Verify
+that Chat can offer the private view from the latest browser result and
+that a later navigation clears the offer. A clean tab loses results held
+only in the document, so verify a click-only return separately from the
+clean return after private typing. Test an ordinary search, a direct
+submission and a requested preview separately. See the
+[browser checks](sandbox-contract.md#live-browser-boundary).
+
 ## L079. Distinguish a preview, a saved rule and a committed outcome
 
 Verified on 20 December 2026 with Agent `c9613e6a` and the release 74
@@ -1887,6 +1910,20 @@ backend completion corresponded to a partial result in the worker. A repeated
 validation diagnostic can also describe two different drafts. Exercise both
 changed and identical corrections through the [built service](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
 Check the resulting queue and count writes at the receiving service.
+
+## L080. Check the recovery model even when effort stays constant
+
+On 20 December 2026 the installed blended profile used high reasoning
+effort for both local targets. The sandbox receipt test expected the effort
+value to follow the target name. That check failed even on a successful
+command that correctly stayed on `low`.
+
+When a profile changes, replay the sequence in [L076](#l076-test-the-same-tool-receipt-through-routing-and-rendering).
+Assert the served target on each call. The co-design relay substitutes public
+aliases for model names, so check the upstream model and reasoning fields
+with [Switchyard's mock provider](../../../../submodules/daedalus-switchyard/tests/test_stream_contract.py).
+The adapter should give way to the base model after repeated timeouts and
+return on a fresh request under this profile.
 
 ## Q002: open findings and decisions
 

@@ -95,6 +95,24 @@ Use `tests/browser.test.cjs` with `BROWSER_TEST=1` inside the browser image as
 in `deploy/browser.sh`. In a joint check, change a page with a button, ask
 about the new pixels and confirm another conversation cannot observe the tab.
 
+For [website actions](../../../../docs/service-integration.md#use-websites-from-chat),
+trace the Agent's `frontend/components/chat/WebsiteActionReview.tsx` through
+`/v1/browser/review` to Sandbox `browser/review.cjs`. Use a disposable form
+and count the site's requests. Test fresh references after each change,
+a filtered dropdown, an idempotent checkbox and a search that needs no
+review. An authorized direct click should send one request. Verify that
+the optional `submit` review ends the turn, only the owner can preview and
+decide, and an approved click leads to a separate read. Reject a replaced
+control, changed fields and a replay. Check cancellation with no submission.
+
+For website checks, follow the shared public content fetch into the
+Agent's browser tool and the worker's page observation. Use a fixture that
+clears after a delay, one that needs a person and one readable article
+with a verification script. Check both `handoff` and a turn that leaves
+a check open while the agent works elsewhere. Test a click-only return
+with a result held in the page. After private typing, reconnect and check
+that only the site cookies reach a fresh tab. Confirm no replay at the site.
+
 For [website sign-in](../../../../docs/service-integration.md#sign-in-from-chat),
 exercise the Chat dialog with synthetic fields. Verify one POST to the approved
 origin, session cookies on the following GET and a protected action through

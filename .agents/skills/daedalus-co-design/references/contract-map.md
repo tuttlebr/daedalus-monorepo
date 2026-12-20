@@ -75,7 +75,9 @@ the model continuation. If a local target resolves to Dynamo, follow the
   that conversation gets a fresh decision.
 - With [blended Stage](../../../../submodules/daedalus-switchyard/config/routing/stage.toml),
   `daedalus` starts at local low and checks recent history on every request.
-  Repeated tool timeouts can raise effort to local high. A previous target
+  Repeated tool timeouts can switch from the `inkling-codex` adapter to the
+  base model on local high. Both targets default to high reasoning effort.
+  Check the selected target and upstream model separately. A previous target
   header cannot pin the route. Verify the next task in the same conversation
   with fresh history. Explicit `daedalus/max` goes to Together.
 - Target IDs differ from provider model names. Caller fields can override shallow

@@ -12,7 +12,7 @@ flowchart TD
         web <-->|chat jobs and task status| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
-        web <-->|website sign-in and private view| agent
+        web <-->|website review, checks and private sign-in| agent
         stream -->|persist output| redis
         auto["Python autonomous worker"] -->|scheduled run · fixed low| agent
         auto -->|leases and results| redis
@@ -27,7 +27,7 @@ flowchart TD
     python -->|render or collect staged HTML, stage downloads| sandbox
     python -->|signed browser actions| browser["Firefox browser worker · llm-sandbox"]
     browser -->|HTTP and HTTPS via local proxy| public["Public websites and identity providers"]
-    browser -->|controls, text and requested frames| python
+    browser -->|controls, text, checks, reviews and requested frames| python
     python -->|viewport screenshot and question| vision["Configured vision model"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
     explore -->|runtime| shell["OpenShell gateway"]
@@ -67,11 +67,15 @@ The workflow registers Bubblewrap for synchronous commands in a pod-local worksp
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps one Firefox tab per chat by default. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
+Firefox can submit searches and authorized forms directly. An optional [website review](service-integration.md#use-websites-from-chat) pauses the agent before a final click. The worker holds the HTTPS control and form state for two minutes. Chat checks ownership and retrieves the site, button or link and visible fields through the Agent API. The review ID stays out of model requests. Approval lets the worker recheck the target and click once. Chat queues a follow-up so the agent can report what the site confirmed. Cancellation closes the tab.
+
+For website checks the browser waits in the current tab. The agent can try another source or offer **Finish website check** in Chat. Chat also recognizes a remaining check in the latest browser result. The owner uses the private view to take control. After a click-only check on the same site, the owner can return the current page. The worker invalidates the old controls, and the agent can read the result without repeating the original action.
+
 [Website sign-in](service-integration.md#sign-in-from-chat) goes from Chat through the Agent API to Firefox in the sandbox. The frontend verifies chat ownership on every request. The owner can use the open tab or enter a public HTTPS address if there is no tab. In the latter case, the worker locks the new tab before navigation.
 
 For supported forms, Chat encrypts the credentials with a fresh key from the worker and binds them to the displayed origin. The worker submits standard forms directly to that origin. JavaScript forms need consent on each attempt because the site's scripts and sign-in provider can receive the credentials.
 
-The worker blocks agent access while the owner controls the tab or a login needs another step. Private commands and masked page images travel encrypted through the same API. The owner can reconnect, discard the tab or return control on the original site. After a private handoff or a completed scripted login, the worker opens a clean tab with matching cookies. It drops the login document and its local and session storage. Chat sends a fixed follow-up message through the queue so the agent can check access and resume the task.
+The worker blocks agent access while the owner controls the tab or a login needs another step. Private commands and masked page images travel encrypted through the same API. The owner can reconnect, discard the tab or return control on the original site. After private typing, a change of site, a detected password or code field, or a private sign-in, the worker opens a clean tab with matching cookies. It drops the previous document and its local and session storage. Chat sends a fixed follow-up message through the queue so the agent can check access and resume the task.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 
@@ -80,7 +84,8 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 ```mermaid
 flowchart TD
     router["Switchyard · stage router"] -->|explicit max| together["Together · Inkling-2-Small"]
-    router -->|low and high · inkling-codex| front
+    router -->|low · inkling-codex| front
+    router -->|high · Inkling-2-Mini| front
     subgraph standby["Available for rollback and other profiles"]
         judge["Decision API · Nemotron 3.5 Decision 8B on GB10"] -->|load checkpoint| decisionCache[("Retained local model cache")]
     end
@@ -100,7 +105,7 @@ flowchart TD
 
 The [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml)
 starts automatic requests on `low` and examines the recent tool history on
-each continuation. Repeated timeouts can raise effort to `high`. The router
+each continuation. Repeated timeouts can switch the target to `high`. The router
 does not hold that choice for later calls. The Agent keeps its conversation
 cache key. It marks timely sandbox commands with `Within time limit: True`
 so Stage can distinguish them from timeouts. Automatic routing and its
@@ -108,8 +113,8 @@ availability fallback stay local.
 
 The Agent maps explicit effort profiles to [passthrough aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml).
 The backend uses `daedalus/low` for autonomous worker runs. Interactive plan
-previews use the main automatic route. A user who wants deeper reasoning from
-the first call can choose `high`. Choosing `max` sends the request, including
+previews use the main automatic route. Choosing `high` starts on the base
+model. Choosing `max` sends the request, including
 any attached tool definitions and results, to Together.
 
 The [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
@@ -124,9 +129,10 @@ streams all three tiers. For `max`, Switchyard translates the request to
 Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` with
 `reasoning_effort` set to `high`.
 
-Both local tiers call the Dynamo frontend's Responses API directly. They
-select `inkling-codex` on `thinkingmachines/Inkling-2-Mini` and set
-`chat_template_kwargs.reasoning_effort` to `low` or `high` to match the tier.
+Both local tiers call the Dynamo frontend's Responses API directly. The
+`low` target uses the `inkling-codex` adapter and `high` uses the base
+`thinkingmachines/Inkling-2-Mini`. Both set
+`chat_template_kwargs.reasoning_effort` to `high` by default.
 Switchyard reports a 524,288-token context window for both. The inference
 Gateway sends model listings to the catalog and routes both the base model
 and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)

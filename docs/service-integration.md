@@ -83,9 +83,10 @@ reasoning settings for each target, including fallbacks.
 
 The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
 uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
-Automatic requests start at local `low` effort. On later calls the router
-can raise effort to local `high`, for example after repeated tool timeouts.
-A difficult first request can use `daedalus/high` directly. Only
+Automatic requests start on `low` with the local `inkling-codex` adapter.
+Repeated tool timeouts can switch a continuation to `high`, the local
+`thinkingmachines/Inkling-2-Mini` base model. Both targets request high
+reasoning effort by default. Use `daedalus/high` to start on the base model. Only
 `daedalus/max` selects Together. The normal Agent task and cache headers
 remain valid across both routing policies. The backend's optional autonomous
 model override can pin worker runs to `daedalus/low`.
@@ -291,12 +292,44 @@ download link. Configure
 `DAEDALUS_ARTIFACT_PUBLISH_URL`, the internal credential and Agent object storage
 alongside the sandbox connection.
 
-### Sign in from Chat
+### Use websites from Chat
 
 The interactive browser uses Firefox in a separate worker. Install the [browser release](https://github.com/tuttlebr/daedalus-sandbox#interactive-browser)
 before updating the Agent backend, frontend and workflow together. Both
 services derive their browser signing key from the sandbox credential.
 Use HTTPS for Chat. No user password belongs in deployment configuration.
+
+Ask the agent to open a public page and describe the task. It can search a
+site, follow links, use menus, choose options and fill forms. Plain text
+lookups can still use the scraper. Tell the agent which site and details
+it may use before it fills a form. The site can read fields immediately.
+
+The agent can submit forms directly when you ask it to. To inspect a form
+before sending, ask for a review. Choose **Review website action** above
+the message box. Check the site, any separate destination, the button or link
+and the visible fields. **Approve once** lets Firefox click the control
+and asks the agent to check the result. The site may still need an email
+confirmation or another step. **Cancel action** closes the tab.
+
+The review expires after two minutes. If the page changed, ask for a new
+review. If a response was lost, check the site before repeating the action.
+Website scripts can also react to ordinary interactions. Use an intercepted
+fixture when testing submissions. Verify an actual form receipt separately
+from the click.
+
+Firefox waits for automatic website checks. For research the agent can
+try another public source. If you need to finish a check yourself, choose
+**Finish website check** above the message box. Confirm the site address
+in the private view. After the check, choose **Return to agent**. For a
+click-only check, Chat lets you share the page so the agent can continue
+where you left off. If you type privately, sign in or change sites, Firefox
+opens a fresh tab with the site’s cookies when you return control.
+
+An older worker rejects the new operations. Keep the Agent workflow and
+images together when rolling back and restore them before the worker.
+Replacing the worker ends open tabs.
+
+### Sign in from Chat
 
 In an existing chat, ask the agent to open the HTTPS login page. Choose
 **Website sign-in** beside the message box. If the chat has no open tab,
@@ -335,11 +368,6 @@ specific to a separate identity provider stay behind. The agent checks
 access before continuing. Sessions end after five minutes of inactivity,
 30 minutes total, or a worker restart. [Supported forms](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/README.md#website-sign-in)
 
-An older worker rejects the private operations and an older Agent lacks
-the dialog or relay. Ordinary browser actions still work. Restore the Agent
-workflow and images together before rolling back the worker. Replacing the
-worker ends open tabs.
-
 ## Develop and check a change
 
 Start from the component that owns the behavior, then test its immediate consumer.
@@ -374,7 +402,7 @@ Use the last successful step to narrow a problem before changing configuration:
 | Chat is queued but never reaches the backend | Frontend admission, Redis queue and stream-worker logs |
 | Routing finishes but no model event arrives | Join `model_call_started` to Switchyard by correlation ID. Check the selected provider and compare the effective `DAEDALUS_LLM_TIMEOUT` with the Agent's 30-minute run deadline. Stream keepalives can continue while the provider is silent. |
 | Backend is ready but model calls fail | Effective model URL, API type, alias and gateway/provider credentials |
-| Successful commands raise effort on Stage | Inspect the actual tool output for negated timeout text and check the configured hold period |
+| Stage switches to the recovery model after successful commands | Check the served target, look for negated timeout text in tool output and check the configured hold period |
 | A Decision profile always falls back | Decision-service discovery, tokenizer and classifier deadline |
 | A direct gateway client expects JSON but receives events | Consume SSE, or use the Agent compatibility API's non-streaming run response |
 | Curated search works but new documents do not appear | Refresh Job completion, source status, NV-Ingest and collection generation |

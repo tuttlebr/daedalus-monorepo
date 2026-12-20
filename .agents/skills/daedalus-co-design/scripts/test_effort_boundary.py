@@ -4,6 +4,7 @@ import json
 import os
 import tempfile
 import threading
+import tomllib
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -47,6 +48,7 @@ class EffortBoundaryTest(unittest.TestCase):
                 self.wfile.write(data.encode())
 
         source = loop.compose_routes(loop.ROOT / "submodules/daedalus-switchyard/routes_blended.toml")
+        targets = tomllib.loads(source)["targets"]
         peer = ThreadingHTTPServer(("127.0.0.1", 0), Provider)
         self.addCleanup(peer.server_close)
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
@@ -68,12 +70,18 @@ class EffortBoundaryTest(unittest.TestCase):
                             {"type": "function_call_output", "call_id": str(i), "output": receipts[timed_out]},
                         ])
                     body = {"model": "daedalus", "stream": True, "input": items}
-                    status, _, data = loop.wire(url + "/responses", body, headers, 5)
+                    status, response_headers, data = loop.wire(url + "/responses", body, headers, 5)
                     self.assertEqual(status, 200)
+                    headers_by_name = {k.lower(): v for k, v in response_headers.items()}
+                    self.assertEqual(headers_by_name["x-model-router-selected-model"], expected)
                     self.assertIn(b"response.completed", data)
                     [(path, sent)] = requests
                     self.assertEqual(path, "/v1/responses")
-                    self.assertEqual(sent["chat_template_kwargs"]["reasoning_effort"], expected)
+                    # The test relay replaces upstream model names with public aliases.
+                    self.assertEqual(sent["model"], "daedalus/" + expected)
+                    model = "inkling-codex" if expected == "low" else "thinkingmachines/Inkling-2-Mini"
+                    self.assertEqual(targets[expected]["model"], model)
+                    self.assertEqual(sent["chat_template_kwargs"]["reasoning_effort"], "high")
                     requests.clear()
 
     def test_muse_strengths_are_distinct_from_each_other_and_the_default(self):
