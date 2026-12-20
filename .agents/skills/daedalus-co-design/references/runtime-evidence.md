@@ -110,7 +110,8 @@ python3 .agents/skills/daedalus-co-design/scripts/summarize_runs.py "$capture"
 ```
 
 The [summary](../scripts/summarize_runs.py) reads current and previous logs for
-`backend` in `daedalus-backend-*` pods and `switchyard` in `switchyard-*` pods.
+`backend` in `daedalus-backend-*` pods, `switchyard` in `switchyard-*` pods and
+`autonomous-agent` in `daedalus-autonomous-*` pods.
 Compare the manifest with the selected workloads. A pod without matching logs
 may have a renamed container or no traffic. Check its role before interpreting
 the counts. Inspect custom deployments separately.
@@ -122,6 +123,20 @@ counts. Exit 2 means there were no paired runs or the input was unreadable.
 Check the manifest for missing replicas, restarts and truncation. An incomplete
 pair can mean the run crossed the capture window. Check event formats and
 coverage before extending a window within budget.
+
+For automation previews, inspect `automation_previews` even if there are no
+paired runs. The helper joins `model_forward_started` with `origin=autonomy_plan`
+to the backend response and Switchyard by exact correlation ID. These events
+also appear in the unscoped count. A 200 establishes receipt of headers only.
+Check the frontend request ID and validation result for the complete stream.
+Compare explicit saves separately. The frontend and gateway use different IDs.
+
+For scheduled work, compare `worker_commits` and `worker_backend_pairs` with
+backend outcomes. A unique `run_committed` line after a worker transaction
+can explain a `completed_to_partial` pair. Duplicate commits stay out of the
+totals. Older workers may only log final report rejection. Look for
+`autonomy_report_revised` and `autonomy_summary_recovered` in paired runs.
+Neither proves the worker could save its result. See [L079](learning.md#l079-distinguish-a-preview-a-saved-rule-and-a-committed-outcome).
 
 Check the briefing events in `events_in_paired_runs` even when every run
 completed. A renderer retry can end in sourced text. Inspect the original

@@ -29,7 +29,11 @@ class RunSummaryTest(unittest.TestCase):
         self.manifest = {"gaps": [], "commands": [], "pods": []}
 
     def log(self, container, records, mode="current", code=0):
-        pod = "daedalus-backend-a" if container == "backend" else "switchyard-a"
+        pod = {
+            "backend": "daedalus-backend-a",
+            "switchyard": "switchyard-a",
+            "autonomous-agent": "daedalus-autonomous-agent-a",
+        }[container]
         label = f"{pod}--{container}--{mode}"
         self.manifest["pods"].append({"name": pod})
         self.manifest["commands"].append({"label": label, "exit_code": code})
@@ -156,6 +160,70 @@ class RunSummaryTest(unittest.TestCase):
             },
         )
         self.assertNotIn("private", json.dumps(report))
+
+    def test_preview_headers_are_separate_from_agent_runs_and_direct_forwards(self):
+        self.log("backend", [
+            event("model_forward_started", None, origin="autonomy_plan", correlation_id=ATTEMPT),
+            event("model_forward_responded", None, correlation_id=ATTEMPT, http_status=200),
+            event("model_forward_started", None, origin="direct_model", correlation_id=OTHER),
+            event("model_forward_failed", None, correlation_id=OTHER),
+        ])
+        self.log("switchyard", [
+            f'status=200 correlation_id="{ATTEMPT}" selected_model="low"',
+            f'status=500 correlation_id="{OTHER}"',
+        ])
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["paired_runs"], 0)
+        self.assertEqual(report["gateway_attempts"], {})
+        self.assertEqual(report["automation_previews"], {
+            "starts": 1, "backend": {"http_200": 1}, "gateway": {"http_200": 1},
+            "gateway_2xx_targets": {"low": 1},
+        })
+        self.assertNotIn(ATTEMPT, json.dumps(report))
+
+    def test_unmatched_and_ambiguous_forwards_do_not_imply_success(self):
+        started = event("model_forward_started", None, origin="autonomy_plan", correlation_id=ATTEMPT)
+        self.log("backend", [
+            started, started,
+            event("model_forward_responded", None, correlation_id=ATTEMPT, http_status=200),
+            event("model_forward_started", None, origin="autonomy_plan", correlation_id=OTHER),
+            event("model_forward_failed", None, correlation_id=OTHER, error="private"),
+            event("model_forward_started", None, origin="autonomy_plan"),
+        ])
+        self.log("switchyard", [f'status=200 correlation_id="{ATTEMPT}"'])
+        report = summarize_runs.summarize(self.root)
+        previews = report["automation_previews"]
+        self.assertEqual(previews["starts"], 4)
+        self.assertEqual(previews["backend"], {"ambiguous": 2, "failed": 1, "unmatched": 1})
+        self.assertEqual(previews["gateway"], {"ambiguous": 2, "unmatched": 2})
+        self.assertEqual(previews["gateway_2xx_targets"], {})
+        self.assertNotIn("private", json.dumps(report))
+
+    def test_worker_commit_preserves_partial_results_without_exposing_identifiers(self):
+        key = "run_" + "1" * 32
+        other = "run_" + "2" * 32
+        self.log("backend", [
+            event("run_started", key),
+            event("autonomy_report_revised", key),
+            event("run_finished", key, outcome="completed"),
+        ])
+        def commit(run, status):
+            return (
+                f"[autonomy] run_committed kind=automation status={status} "
+                f"mutation_attempted=False backend_run={run}"
+            )
+        self.log("autonomous-agent", [
+            commit(key, "partial"), commit(other, "failed"), commit(other, "failed"),
+            commit(key, "private"), "private" + commit(key, "partial"),
+        ])
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["outcomes"], {"completed": 1})
+        self.assertEqual(report["events_in_paired_runs"], {"autonomy_report_revised": 1})
+        self.assertEqual(report["worker_commits"], {"partial": 1})
+        self.assertEqual(report["worker_backend_pairs"], {"completed_to_partial": 1})
+        self.assertEqual(report["coverage"]["ambiguous_worker_commits"], 1)
+        for secret in ("private", key, other):
+            self.assertNotIn(secret, json.dumps(report))
 
     def test_duplicate_ids_are_not_joined(self):
         self.log(

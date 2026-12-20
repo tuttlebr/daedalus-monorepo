@@ -123,8 +123,17 @@ model endpoint serves only Chat, configure a Responses endpoint with the
 Check the prompt sent to the image service against the saved image context.
 An exact prompt bypasses this step. Failed planning leaves a visible warning.
 
-For scheduled tasks, the Agent worker checks the report against the task it
-started. If only the public note is invalid, the next model turn can replace
+For an automation preview, match the Agent's `model_forward_started` event
+with `origin=autonomy_plan` to Switchyard by correlation ID. Then check the
+frontend validation result. It can accept a single complete JSON draft after
+a short introduction. Saving requires a separate request and a fresh check
+of the selected tools.
+
+For scheduled tasks, compare the tool list after connection with the saved
+rule. The Agent filters discovery results and enforces the budget at dispatch.
+Match the backend run ID to the worker's `run_committed` event for the saved
+status. A completed model request can yield a partial outcome. The worker
+checks the report against the task it started. If only the public note is invalid, the next model turn can replace
 that note while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).

@@ -1865,6 +1865,29 @@ same conversation. Inspect effort at the provider and run the canonical
 briefing test through collection. A rendered page alone can hide a switch
 to local recovery. [Sandbox checks](sandbox-contract.md)
 
+## L079. Distinguish a preview, a saved rule and a committed outcome
+
+Verified on 20 December 2026 with Agent `c9613e6a` and the release 74
+changes. In a replay of ten synthetic streams from 16:27–16:34 UTC, the
+installed frontend accepted two and the local candidate accepted ten.
+Recheck when the planner, stream format or worker commit path changes.
+Measure real saves and completed tasks separately.
+
+An automation preview has no Agent run ID. Match the stateless forward to
+Switchyard by correlation ID, then check the frontend's decision. A local
+model returned a short introduction immediately before its JSON. Replay the
+complete stream through the handler with one valid object, two decisions,
+a truncated reply and a revoked capability. Verify that preview alone
+leaves the store unchanged. Check the saved schedule and account activation
+separately. See [L072](#l072-test-which-account-the-worker-actually-serves).
+
+For scheduled work, compare the model's tool list after discovery with the
+saved operations. Count dispatches separately from report submissions. One
+backend completion corresponded to a partial result in the worker. A repeated
+validation diagnostic can also describe two different drafts. Exercise both
+changed and identical corrections through the [built service](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
+Check the resulting queue and count writes at the receiving service.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
