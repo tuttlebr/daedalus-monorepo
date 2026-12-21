@@ -451,9 +451,13 @@ the serving runtime when changing checkpoints.
   checks the weight and serving names separately. `contextctl` emits
   `EMBEDDING_NIM_MODEL_NAME` and both generated files pass `--check`; agent RSS
   tests cover fail-open discovery and fail-closed single-article mode
-  individually. At that revision, running the RSS tests together exposed a
-  pre-existing test-order dependency after the first harness test. URL-ingest
-  tests cover `refresh_owned`.
+  individually. On 21 December 2026, Agent `b906e760` reproduced the RSS
+  suite's test-order failure with pytest 9.2. Registering the parser mock's
+  `parse` attribute before patching kept later tests independent. Run
+  [feed discovery tests](../../../../submodules/daedalus-agent/builder/tests/test_rss_feed_discovery.py)
+  together. Check each feed's dated entries even when the batch succeeds.
+  A valid RSS channel can contain no items while the publisher's article
+  archive has its own populated feed. URL-ingest tests cover `refresh_owned`.
 - **Action:** compare operator templates with the generator, not only the
   generated files; apply the fail-open contract to every reranker consumer;
   scope destructive data migrations to owned collections.

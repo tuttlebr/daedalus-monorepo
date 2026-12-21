@@ -50,9 +50,10 @@ Discover and compose `routes_*.toml`. Require explicit selection for probes
 and deployment. Compare source, render, mount, running image and provider
 behavior. Classifications are low, high and max. Uncertain signals fallback.
 Public `none` is retired. Keep aliases and native reasoning settings distinct.
-For automatic `daedalus`, inspect the router type. Blended Stage picks local low
-or high per request. Read the hosted client for explicit max from the
-composed profile. Decision profiles classify once per run.
+For automatic `daedalus`, inspect the router type. Blended Stage picks low
+or high per request. Check the client behind each target in the composed
+profile, including availability fallbacks, before assuming tool results
+stay local. Decision profiles classify once per run.
 
 ## Improve and verify
 

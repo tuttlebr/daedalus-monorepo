@@ -97,8 +97,8 @@ With `model_profile` omitted, the Agent uses its configured main model. Set it
 to `daedalus` at the Switchyard endpoint for automatic routing. Select a
 `routes_*.toml` profile explicitly for probes or deployment. The
 [blended profile](submodules/daedalus-switchyard/routes_blended.toml) starts
-at local `low` effort and can switch to local `high` during recovery. Only an
-explicit `max` request goes to Together. Profiles with a Decision classifier
+on local `low` and can switch to hosted `high` during recovery. Both `high`
+and explicit `max` use OpenRouter. Profiles with a Decision classifier
 choose a tier at the start of a task and reuse it on continuations. Each
 profile maps the public aliases to its own provider settings. The public
 `none` effort option is retired.

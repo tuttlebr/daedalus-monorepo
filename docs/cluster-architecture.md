@@ -1,6 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The blended profile chooses between two effort levels on the same local Inkling model. Only the explicit `daedalus/max` alias sends a request to Together.
+On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The blended profile starts automatic requests on local Inkling. A retry or continuation can send the conversation and tool results to OpenRouter. Select `daedalus/low` to keep model generation local.
 
 ## System overview
 
@@ -20,8 +20,8 @@ flowchart TD
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
-    router -->|explicit max| together["Together"]
-    router -->|low and high| model["Dynamo frontend and vLLM · daedalus-dynamo"]
+    router -->|high and explicit max| hosted["OpenRouter"]
+    router -->|low| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
     agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
     python -->|render or collect staged HTML, stage downloads| sandbox
@@ -83,12 +83,9 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 
 ```mermaid
 flowchart TD
-    router["Switchyard · stage router"] -->|explicit max| together["Together · Inkling-2-Small"]
+    router["Switchyard · stage router"] -->|high · Mistral 5 Nano| hosted["OpenRouter · mistral/eu"]
+    router -->|explicit max · Mistral 5 Flash| hosted
     router -->|low · inkling-codex| front
-    router -->|high · Inkling-2-Mini| front
-    subgraph standby["Available for rollback and other profiles"]
-        judge["Decision API · Nemotron 3.5 Decision 8B on GB10"] -->|load checkpoint| decisionCache[("Retained local model cache")]
-    end
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
@@ -108,32 +105,27 @@ starts automatic requests on `low` and examines the recent tool history on
 each continuation. Repeated timeouts can switch the target to `high`. The router
 does not hold that choice for later calls. The Agent keeps its conversation
 cache key. It marks timely sandbox commands with `Within time limit: True`
-so Stage can distinguish them from timeouts. Automatic routing and its
-availability fallback stay local.
+so Stage can distinguish them from timeouts. If the local target is
+unavailable, the automatic route can also fall back to `high`.
 
 The Agent maps explicit effort profiles to [passthrough aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml).
 The backend uses `daedalus/low` for autonomous worker runs. Interactive plan
-previews use the main automatic route. Choosing `high` starts on the base
-model. Choosing `max` sends the request, including
-any attached tool definitions and results, to Together.
+previews use the main automatic route. Choosing `high` or `max` sends
+the request, including attached tool definitions and results, to OpenRouter.
 
-The [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
-remains deployed for rollback and profiles that use a classifier. The active
-blended route makes no calls to it. SGLang serves
-`nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` on the GB10 in `daedalus-06`.
-The pod still requests 24 GiB of memory and loads the checkpoint from its
-40 GiB local volume.
+Other profiles can use the [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
+for classification. The active blended route bypasses classification.
+Deploy the classifier before selecting a profile that requires it.
 
 The [blended profile](../submodules/daedalus-switchyard/config/llms/blended.toml)
-streams all three tiers. For `max`, Switchyard translates the request to
-Chat Completions and calls Together's `thinkingmachines/Inkling-2-Small` with
-`reasoning_effort` set to `high`.
+streams all three tiers over the Responses API. OpenRouter serves Mistral 5
+Nano for `high` and Mistral 5 Flash for `max`. Both enable reasoning and
+restrict provider selection to `mistral/eu` with provider fallback disabled.
 
-Both local tiers call the Dynamo frontend's Responses API directly. The
-`low` target uses the `inkling-codex` adapter and `high` uses the base
-`thinkingmachines/Inkling-2-Mini`. Both set
-`chat_template_kwargs.reasoning_effort` to `high` by default.
-Switchyard reports a 524,288-token context window for both. The inference
+The `low` target calls the Dynamo frontend directly. It uses the
+`inkling-codex` adapter on `thinkingmachines/Inkling-2-Mini` and defaults
+to `high` for `chat_template_kwargs.reasoning_effort`.
+Switchyard reports a 524,288-token context window for this target. The inference
 Gateway sends model listings to the catalog and routes both the base model
 and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
@@ -148,6 +140,11 @@ Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached pr
 ## How documents and memories reach the Agent
 
 The Agent uses Milvus for curated documents and Hindsight for user-scoped memory.
+
+For an [interactive daily summary](service-integration.md#connect-the-model-path), the Agent can
+search public RSS feeds independently of web search. Its Python feed tool
+fetches entries directly from publishers and sends them to the Context
+reranker. This path does not wait for a Milvus refresh.
 
 Milvus prefers a separate host for each of its three query replicas. Each
 requests 64 GiB.
@@ -189,8 +186,8 @@ The Agent reads up to two knowledge pages per chat request. Automatic fact recal
 
 Hindsight sends text retention, consolidation and mental-model refresh to
 `daedalus/low`. Interactive reflect inherits the main `daedalus` setting.
-The separate vision setting also uses `daedalus`. All these paths stay local
-on the blended profile. Check the [role settings](../submodules/daedalus-hindsight/docs/local-text-routing.md)
+The separate vision setting also uses `daedalus`. Both automatic paths can
+reach OpenRouter. Check the [role settings](../submodules/daedalus-hindsight/docs/local-text-routing.md)
 and the destination behind each alias when changing profiles.
 
 ## Where files and chat state persist

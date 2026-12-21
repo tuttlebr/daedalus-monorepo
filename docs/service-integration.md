@@ -84,10 +84,10 @@ reasoning settings for each target, including fallbacks.
 The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
 uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
 Automatic requests start on `low` with the local `inkling-codex` adapter.
-Repeated tool timeouts can switch a continuation to `high`, the local
-`thinkingmachines/Inkling-2-Mini` base model. Both targets request high
-reasoning effort by default. Use `daedalus/high` to start on the base model. Only
-`daedalus/max` selects Together. The normal Agent task and cache headers
+Repeated tool timeouts or a local availability failure can switch the
+request to `high`. OpenRouter receives the conversation and tool results
+for both `high` (Mistral 5 Nano) and explicit `max` (Mistral 5 Flash).
+Use `daedalus/low` to keep generation local. The normal Agent task and cache headers
 remain valid across both routing policies. The backend's optional autonomous
 model override can pin worker runs to `daedalus/low`.
 
@@ -138,6 +138,14 @@ checks the report against the task it started. If only the public note is invali
 that note while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
+
+For missing stories in an [interactive briefing](../submodules/daedalus-agent/docs/tool-correctness.md),
+check the Agent’s RSS discovery and web search calls separately. The Python
+feed tool fetches the selected feeds and sends their entries to the configured
+reranker. A successful batch can contain an empty or unavailable feed.
+If ranking fails, discovery returns entries in feed order. Check the
+publication dates and the article reads that followed before attributing
+a gap to model selection or rendering.
 
 For a stalled [interactive briefing](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency),
 compare the Agent's `briefing_stream_activity` event with the same model call
