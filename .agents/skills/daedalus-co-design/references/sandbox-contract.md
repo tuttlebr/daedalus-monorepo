@@ -114,7 +114,9 @@ with a result held in the page. After private typing, reconnect and check
 that only the site cookies reach a fresh tab. Confirm no replay at the site.
 
 For [website sign-in](../../../../docs/service-integration.md#sign-in-from-chat),
-exercise the Chat dialog with synthetic fields. Verify one POST to the approved
+exercise the Chat dialog with synthetic fields. Include the [front proxy](learning.md#l081-trace-private-browser-requests-through-the-chat-proxy)
+and enough private updates to exceed the chat burst. Check a throttled
+refresh without replaying a command. Verify one POST to the approved
 origin, session cookies on the following GET and a protected action through
 the Agent. A form receipt cannot prove a login. Check the model input and
 saved chat for accidental disclosure. Reject an expired or changed form and

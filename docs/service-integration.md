@@ -349,6 +349,13 @@ Allow 10 to 15 seconds for a scripted login. Reopen the dialog after
 switching sites. **Check again** reads the current page without repeating
 a submission.
 
+The private view posts each command and frame refresh to
+`/api/chat/website-sign-in`. Keep that exact path separate from chat starts
+in any proxy in front of Chat. The [Agent chart](../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml)
+uses the API rate and burst settings with a separate per-IP counter.
+When a request is throttled, wait briefly and choose **Refresh** in private
+view, or **Reconnect** if the first frame has not arrived.
+
 If a form stays open, the site requests a code or the worker cannot confirm
 a handoff, Chat opens the private view. You can also choose
 **Open private view** before submitting. The worker blocks agent access

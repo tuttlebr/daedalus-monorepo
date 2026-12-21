@@ -1935,6 +1935,21 @@ after repeated timeouts and returns to the configured low-tier setting on a
 fresh request. Compare the exact field location with the selected target's
 `extra_body`. A relay alias alone establishes neither model nor effort.
 
+## L081. Trace private browser requests through the chat proxy
+
+Verified on 21 December 2026 UTC with Agent `cdc43913` and Sandbox
+`9509daa0`. Each frame refresh and encrypted command uses the same
+Website sign-in POST. The old gateway charged each one to chat starts.
+In a local replay it rejected 22 of 55 requests and blocked the follow-up
+chat. A separate bounded per-IP counter admitted the full sequence.
+
+Check the rejecting nginx zone before interpreting a quiet browser log.
+Replay only the timing and path with synthetic bodies. Exercise an encrypted
+login through the proxy and verify a protected action, then exhaust the
+chat limit independently. Recheck when the [gateway routes](../../../../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml)
+or [private view](../../../../submodules/daedalus-agent/frontend/components/chat/PrivateBrowserView.tsx)
+change. A proxy receipt cannot establish account access.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
