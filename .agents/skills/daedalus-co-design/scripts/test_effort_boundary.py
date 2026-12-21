@@ -79,9 +79,9 @@ class EffortBoundaryTest(unittest.TestCase):
                     self.assertEqual(path, "/v1/responses")
                     # The test relay replaces upstream model names with public aliases.
                     self.assertEqual(sent["model"], "daedalus/" + expected)
-                    model = "inkling-codex" if expected == "low" else "thinkingmachines/Inkling-2-Mini"
-                    self.assertEqual(targets[expected]["model"], model)
-                    self.assertEqual(sent["chat_template_kwargs"]["reasoning_effort"], "high")
+                    target = targets[expected]
+                    self.assertEqual(target["llm_client"], "local")
+                    self.assertEqual(effort(sent), effort(target["extra_body"]))
                     requests.clear()
 
     def test_muse_strengths_are_distinct_from_each_other_and_the_default(self):

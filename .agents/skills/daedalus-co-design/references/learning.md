@@ -1930,8 +1930,10 @@ When a profile changes, replay the sequence in [L076](#l076-test-the-same-tool-r
 Assert the served target on each call. The co-design relay substitutes public
 aliases for model names, so check the upstream model and reasoning fields
 with [Switchyard's mock provider](../../../../submodules/daedalus-switchyard/tests/test_stream_contract.py).
-The adapter should give way to the base model after repeated timeouts and
-return on a fresh request under this profile.
+For a profile with a shared model, confirm that the native effort changes
+after repeated timeouts and returns to the configured low-tier setting on a
+fresh request. Compare the exact field location with the selected target's
+`extra_body`. A relay alias alone establishes neither model nor effort.
 
 ## Q002: open findings and decisions
 
