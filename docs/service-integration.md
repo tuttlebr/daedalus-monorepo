@@ -147,6 +147,13 @@ If ranking fails, discovery returns entries in feed order. Check the
 publication dates and the article reads that followed before attributing
 a gap to model selection or rendering.
 
+For a standard daily edition, compare `briefing_feed_candidates` with the
+`stories` and `feed_headlines` counts in `briefing_rendered` for the same
+run. The Agent carries recent ranked links through renderer retries. The
+renderer removes links already cited in the edition and limits “From your
+feeds” to four publishers. These headlines appear separately from stories
+based on article reads. Focused and steered requests skip this supplement.
+
 For a stalled [interactive briefing](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency),
 compare the Agent's `briefing_stream_activity` event with the same model call
 in Switchyard and the serving frontend. A successful stream opening can

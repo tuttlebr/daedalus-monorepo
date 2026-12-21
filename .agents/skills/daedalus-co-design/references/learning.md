@@ -1954,6 +1954,21 @@ chat limit independently. Recheck when the [gateway routes](../../../../submodul
 or [private view](../../../../submodules/daedalus-agent/frontend/components/chat/PrivateBrowserView.tsx)
 change. A proxy receipt cannot establish account access.
 
+## L082. Check what survives a daily edition correction
+
+On 21 December 2026, Agent `14f00265` returned a two-story edition after
+successful RSS discovery and renderer retries. A matched replay with
+public RSS results and a sparse synthetic draft reproduced the gap. Agent
+`30644f34` retained ranked links through the rejected draft. The focused
+request and empty batch both omitted the supplement.
+
+After changes to [discovery](../../../../submodules/daedalus-agent/builder/runtime/src/briefing.rs)
+or [rendering](../../../../submodules/daedalus-agent/skills/daily-summary/scripts/render_daybook.py),
+check the final HTML. Compare publisher links and dates with the returned
+entries, count verified stories separately and repeat with an already
+cited URL. A successful search alone establishes neither publication nor
+article verification.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

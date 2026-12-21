@@ -144,7 +144,10 @@ The Agent uses Milvus for curated documents and Hindsight for user-scoped memory
 For an [interactive daily summary](service-integration.md#connect-the-model-path), the Agent can
 search public RSS feeds independently of web search. Its Python feed tool
 fetches entries directly from publishers and sends them to the Context
-reranker. This path does not wait for a Milvus refresh.
+reranker. This path does not wait for a Milvus refresh. In a standard
+edition the Agent passes recent ranked publisher links to its briefing
+renderer alongside the draft. The sandbox and local recovery paths use
+the same script to include eligible links in the validated page.
 
 Milvus prefers a separate host for each of its three query replicas. Each
 requests 64 GiB.
