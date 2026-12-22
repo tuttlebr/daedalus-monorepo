@@ -135,7 +135,20 @@ The frontend discovers workers through Kubernetes, sends requests over TCP and u
 
 The default Kubernetes scheduler places Inkling's vLLM worker. The cluster also runs KAI Scheduler v0.19.1, Grove v0.2.1-beta1 and LeaderWorkerSet. Grove manages gang recovery for workloads that use PodCliqueSets. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs. [Controller versions and upgrade path](../submodules/daedalus-dynamo/README.md#upgrade-the-dynamo-operator)
 
-Inkling-2-Mini uses tensor parallelism across two L40S GPUs and reuses cached prompt prefixes. Its L40S build uses SM89 shared-loop attention and a BF16 KV cache. The worker mounts rank-32 LoRA settings from a ConfigMap and applies a checksum-verified patch to add adapter results directly to contiguous BF16 outputs. The worker also loads the checkpoint’s three-layer DSpark draft. It proposes seven tokens at a time for the selected target to verify. The scheduler runs one batch of up to 8,192 tokens at a time. Four sessions can share it. The shared weight files stay unchanged. [L40S TP2 recipe](https://github.com/tuttlebr/daedalus-dynamo/blob/main/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) · [Runtime and attention kernels](https://github.com/tuttlebr/daedalus-dynamo/blob/main/runtime/inkling-2-mini/README.md)
+Inkling-2-Mini runs on two L40S GPUs with tensor parallelism of two. Both
+model IDs reuse prompt prefixes in a shared BF16 KV cache. Each request can
+use up to 524,288 tokens across input and output. Up to four sessions share
+the available memory and a batch limit of 8,192 tokens. The worker captures
+CUDA graphs for selected prefill sizes through 1,280 tokens so a short
+addition to a cached history can reuse a graph.
+
+The checkpoint’s three-layer DSpark draft proposes seven tokens at a time.
+The target verifies them with the preceding token. The [L40S TP2 profile](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml)
+selects the worker’s [full-attention and expert kernels](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-attention-and-experts)
+for supported layouts. The worker verifies vLLM file hashes before applying
+the patches at startup. A ConfigMap supplies the [rank-32 LoRA settings](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-lora-kernels).
+The adapter kernel adds its result directly to contiguous BF16 outputs.
+The shared model and adapter weights stay unchanged.
 
 ## How documents and memories reach the Agent
 

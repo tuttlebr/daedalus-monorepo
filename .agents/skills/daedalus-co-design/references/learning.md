@@ -1969,6 +1969,25 @@ entries, count verified stories separately and repeat with an already
 cited URL. A successful search alone establishes neither publication nor
 article verification.
 
+## L083. Check which attention kernels compile after readiness
+
+Verified on 22 December 2026 UTC with Inkling-2-Mini on two L40S GPUs,
+Dynamo source `4a045af31e94`, worker image `sha256:4c4c9f00ead8…` and
+[attention patch](../../../../submodules/daedalus-dynamo/charts/dynamo-model/files/inkling-l40s-tp2.patch)
+`5493f30f89aa`. Before the alignment change, Triton specialized on the
+alignment of sequence lengths, token counts and output strides. The
+worker compiled 17 more attention variants after readiness. All 17
+matched binaries compiled at startup. Removing those specializations
+preserved instruction bytes and outputs in 380 synthetic comparisons
+on both GPUs.
+
+After a fresh rollout, send an unaligned prompt through the Dynamo
+frontend and time its first token. Repeat with the same cache hit count.
+Check which kernels compiled during each request. A warm timing can hide
+a delay on the Agent’s first request. Repeat the instruction and output
+checks after a compiler, worker image, layout or GPU change. The result
+applies to the tested arguments and shapes only.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
