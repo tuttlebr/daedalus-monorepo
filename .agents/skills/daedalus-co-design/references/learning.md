@@ -1988,6 +1988,23 @@ a delay on the Agent’s first request. Repeat the instruction and output
 checks after a compiler, worker image, layout or GPU change. The result
 applies to the tested arguments and shapes only.
 
+## L084. Verify the release binary on a warm Cargo cache
+
+On 26 December 2026 UTC, an Agent candidate based on `30644f34` passed
+the Rust suite but its image lost the report correction between two
+scheduled runs. The release binary lacked the new event. Cleaning the
+default Cargo profile left a previously compiled release package in the
+shared build cache. Cleaning the runtime package in both profiles before
+rebuilding restored the event while retaining the cached dependencies.
+
+After a [build](../../../../submodules/daedalus-agent/builder/Dockerfile)
+or Cargo cache change, exercise the
+[scheduled workflow](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py)
+on the actual image. Check the saved correction and the next model request
+for both preparation paths. A clean report should remove the reminder
+from the following request. Verify that control before interpreting a
+successful run as evidence of a working correction loop.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

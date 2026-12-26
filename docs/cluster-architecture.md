@@ -44,6 +44,14 @@ The reference deployment assigns only the primary account. The chart also
 supports [personal scheduling](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#personal-scheduling)
 for additional logins with operator-selected tools and individual consent.
 
+The frontend saves feedback on a finished attempt in the account's
+`autonomy:<user>:charter:state` Redis key. When the worker claims another
+matching task, it includes recent ratings, corrections and outcomes in the
+model request. A custom automation must still have the same rule revision.
+The frontend and worker share access to the Redis keyspace and enforce account
+boundaries in application code. Hindsight uses a separate memory bank for
+each authenticated account. [Scheduled feedback](../submodules/daedalus-agent/docs/autonomy.md#how-scheduled-work-learns)
+
 When a user asks for advice and the model chooses tools automatically, the
 Rust Agent can ask it to reconsider a lookup before contacting the service.
 Switchyard carries the `scope_review` result back to the model with the
@@ -193,6 +201,11 @@ flowchart TD
 ```
 
 Each refresh Job sends documents to NV-Ingest for extraction, embeds the chunks and writes them to Milvus. The monitor mounts the refresh manifests read-only to report progress. Queries can use the index between refreshes. NV-Ingest has its own Redis, OpenTelemetry collector and Zipkin service. [Refresh jobs and monitor](https://github.com/tuttlebr/daedalus-context/blob/main/url-ingest/README.md) · [Context topology](https://github.com/tuttlebr/daedalus-context/blob/main/stack/topology.yaml)
+
+The Kubernetes MCP server marks inspection operations as read-only during
+tool discovery. The Agent filters each scheduled task's tools and checks
+arguments again before dispatch. MCP annotations alone cannot authorize a
+repair. [Kubernetes tools](../submodules/daedalus-context/k8s-multicluster-mcp/README.md)
 
 Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. [Retriever chart](https://github.com/tuttlebr/daedalus-context/blob/main/nemotron-retriever/chart/values.yaml)
 

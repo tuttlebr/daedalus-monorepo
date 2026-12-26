@@ -139,6 +139,14 @@ that note while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
 
+For [scheduled feedback](../submodules/daedalus-agent/docs/autonomy.md#how-scheduled-work-learns),
+the frontend stores the owner's rating on the completed run in that account's
+Redis state. The worker reads it when claiming a later matching task. A
+runtime `autonomy_report_correction` event also records a report issue even
+when the worker commits a successful result. Check the next claim and the
+rule revision before diagnosing stale advice. This path has no dependency
+on Hindsight retention.
+
 For missing stories in an [interactive briefing](../submodules/daedalus-agent/docs/tool-correctness.md),
 check the Agent’s RSS discovery and web search calls separately. The Python
 feed tool fetches the selected feeds and sends their entries to the configured
@@ -265,6 +273,11 @@ configured endpoint and bearer token. Workflow exposure filters and approval
 policies control which tools the Agent can call; server permissions still apply.
 Large tool groups can advertise a `__connect` entrypoint and expose their full
 authorized schemas after discovery.
+
+Context marks Kubernetes inspection tools as read-only in MCP discovery.
+The Agent applies its own task and approval policies independently. A cluster
+task can use `getRolloutStatus` to verify the workload after a restart. Both
+Agent clients redact exact echoes of request credentials in tool results.
 
 Check a mutation's returned result and relevant resource state before retrying.
 The Agent distinguishes tool errors, JSON-RPC errors and uncertain transport
