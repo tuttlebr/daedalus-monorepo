@@ -294,6 +294,20 @@ The Agent distinguishes tool errors, JSON-RPC errors and uncertain transport
 outcomes, and does not automatically replay uncertain mutations. The resulting
 tool output goes into the next model request through Switchyard.
 
+### Place lookups
+
+In chat, `geocoding_mcp_server__connect` loads two read-only tools from the
+in-cluster geocoding service over Streamable HTTP. The
+[Agent workflow](../submodules/daedalus-agent/backend/tool-calling-config.yaml)
+controls which operations are available. The geocoding deployment manages
+the network policy that allows the backend to reach the MCP server on TCP
+port 8000.
+
+`find_places` returns GeoJSON points for addresses, cities and landmarks.
+Pass the first coordinate as `longitude` and the second as `latitude` to
+`reverse_geocode`. A nearby result is approximate. Keep the OpenStreetMap
+attribution when displaying results.
+
 ## Connect execution and artifacts
 
 Choose the API according to the work:

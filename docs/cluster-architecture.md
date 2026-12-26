@@ -201,6 +201,8 @@ flowchart TD
     memory -->|Nemotron adapter| embed
     memory -->|LiteLLM adapter| rank
     agent -->|registered tools| mcp["MCP services · Kubernetes, UniFi, Hue and ESPN"]
+    agent -->|place names or coordinates| geo["Geocoding MCP"]
+    geo -->|search or reverse lookup| photon["Photon · OpenStreetMap index"]
 ```
 
 Each refresh Job sends documents to NV-Ingest for extraction, embeds the chunks and writes them to Milvus. The monitor mounts the refresh manifests read-only to report progress. Queries can use the index between refreshes. NV-Ingest has its own Redis, OpenTelemetry collector and Zipkin service. [Refresh jobs and monitor](https://github.com/tuttlebr/daedalus-context/blob/main/url-ingest/README.md) · [Context topology](https://github.com/tuttlebr/daedalus-context/blob/main/stack/topology.yaml)
@@ -209,6 +211,10 @@ The Kubernetes MCP server marks inspection operations as read-only during
 tool discovery. The Agent filters each scheduled task's tools and checks
 arguments again before dispatch. MCP annotations alone cannot authorize a
 repair. [Kubernetes tools](../submodules/daedalus-context/k8s-multicluster-mcp/README.md)
+
+For [place lookups](service-integration.md#place-lookups), the Agent calls
+the geocoding MCP server over the cluster network. The server queries Photon
+in the same namespace and returns OpenStreetMap features to the Agent.
 
 Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. [Retriever chart](https://github.com/tuttlebr/daedalus-context/blob/main/nemotron-retriever/chart/values.yaml)
 
