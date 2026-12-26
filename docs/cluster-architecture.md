@@ -114,7 +114,10 @@ each continuation. Repeated timeouts can switch the target to `high`. The router
 does not hold that choice for later calls. The Agent keeps its conversation
 cache key. It marks timely sandbox commands with `Within time limit: True`
 so Stage can distinguish them from timeouts. If the local target is
-unavailable, the automatic route can also fall back to `high`.
+unavailable, the automatic route can also fall back to `high`. This includes
+an HTTP 404 before streaming while the Dynamo frontend waits for a worker
+to register. Requests carrying `previous_response_id` or `conversation` keep
+the 404 because the missing resource could be stored provider state.
 
 The Agent maps explicit effort profiles to [passthrough aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml).
 The backend uses `daedalus/low` for autonomous worker runs. Interactive plan

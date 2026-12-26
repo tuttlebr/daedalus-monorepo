@@ -2005,6 +2005,25 @@ for both preparation paths. A clean report should remove the reminder
 from the following request. Verify that control before interpreting a
 successful run as evidence of a working correction loop.
 
+## L085. Check for a missing model behind a reachable frontend
+
+At 15:31 UTC on December 26, 2026, a blended automatic request selected
+`low` while the Dynamo worker was registering. The frontend returned 404
+on generation. Switchyard `71e11a7` stopped there. Agent `f21620e3` received
+no stream event and showed the same interruption as a generic run failure.
+Check the gateway status and first event before diagnosing a broken stream.
+
+Verified locally with the [boundary check](../scripts/check_effort_boundary.py).
+With the local client opted into 404 fallback, both the initial request and
+the next turn after a tool result reached `high`. The tool ran once. Check
+the pinned alias, missing response state and an unconfigured client separately.
+Use distinct synthetic response IDs across calls. Reusing a fixture ID can
+trigger a state ownership error even when the second provider accepted the
+request. The release binary from Switchyard `ce9a553` also completed a
+synthetic request on the hosted model after an isolated 404. The production
+worker stayed online. Repeat after changes to discovery, routing or stored
+responses.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

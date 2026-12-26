@@ -80,7 +80,9 @@ class EffortBoundaryTest(unittest.TestCase):
                     # The test relay replaces upstream model names with public aliases.
                     self.assertEqual(sent["model"], "daedalus/" + expected)
                     target = targets[expected]
-                    self.assertEqual(target["llm_client"], "local")
+                    if expected == "low":
+                        self.assertEqual(target["llm_client"], "local")
+                    self.assertEqual(sent.get("provider"), target["extra_body"].get("provider"))
                     self.assertEqual(effort(sent), effort(target["extra_body"]))
                     requests.clear()
 

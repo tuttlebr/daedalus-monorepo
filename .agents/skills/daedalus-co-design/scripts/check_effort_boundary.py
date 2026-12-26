@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
+from uuid import uuid4
 
 from route_source import compose_routes, dump_routes
 
@@ -134,7 +135,8 @@ def responses_reply(body, malformed):
             "content": [{"type": "output_text", "text": text, "annotations": []}],
         }
     response = {
-        "id": "resp_boundary",
+        # Reusing one ID across model changes falsely trips state ownership.
+        "id": f"resp_{uuid4().hex}",
         "object": "response",
         "created_at": 1,
         "status": "completed",
@@ -235,6 +237,10 @@ def check(agent_binary, gateway_binary, routes_path):
         return 1 if task_routing else attempts
 
     replies = {"openai_chat": chat_reply, "openai_responses": responses_reply}
+    primary = config["targets"][selected("low")]
+    check_missing = stage["type"] == "stage_router" and config["llm_clients"][
+        primary["llm_client"]
+    ].get("fallback_on_not_found")
     if any(c["format"] not in replies for c in config["llm_clients"].values()):
         raise ValueError("Synthetic peer supports Chat and Responses provider routes")
     state = {"providers": [], "judges": 0, "mode": "normal"}
@@ -288,6 +294,9 @@ def check(agent_binary, gateway_binary, routes_path):
                     except (TimeoutError, ConnectionResetError):
                         pass
                     self.close_connection = True
+                    return
+                if state["mode"] == "missing_model" and body["model"] == primary["model"]:
+                    self.send_error(404)
                     return
                 if state["mode"] == "persistent_failure":
                     self.send_error(503)
@@ -429,6 +438,7 @@ def check(agent_binary, gateway_binary, routes_path):
                         ready(url, process)
 
                     cases = [
+                        *([(None, "missing_model")] if check_missing else []),
                         (None, "normal"),
                         *[
                             (None, "classify_" + level)
@@ -533,13 +543,13 @@ def check(agent_binary, gateway_binary, routes_path):
                                 text.count("Function Start: current_datetime_tool") == 1
                             ), text
                             failed = mode in ("upstream_failure", "midstream_abort", "silent_start")
-                            assert len(state["providers"]) == (3 if failed else 2), (
-                                profile,
-                                mode,
-                                state,
-                            )
                             target = fallback if mode == "timeout" else profile or selected(choice)
-                            for payload in state["providers"]:
+                            expected = [target] * (3 if failed else 2)
+                            if mode == "missing_model":
+                                # Stage re-evaluates after the tool result. Both requests
+                                # should try the local worker once before switching.
+                                expected = [target, fallback] * 2
+                            for payload, target in zip(state["providers"], expected, strict=True):
                                 assert (
                                     payload["model"]
                                     == config["targets"][target]["model"]
@@ -575,7 +585,10 @@ def check(agent_binary, gateway_binary, routes_path):
                             1 if mode == "upstream_failure" else 0
                         )
                         repeats = 1
-                        if mode == "persistent_failure":
+                        if mode == "missing_model":
+                            logical_calls = 2
+                            repeats = 2
+                        elif mode == "persistent_failure":
                             logical_calls = 1 + AGENT_RETRIES
                             repeats = len(state["providers"]) // logical_calls
                         for attempt in range(1, logical_calls + 1):

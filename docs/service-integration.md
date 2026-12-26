@@ -91,6 +91,16 @@ Use `daedalus/low` to keep generation local. The normal Agent task and cache hea
 remain valid across both routing policies. The backend's optional autonomous
 model override can pin worker runs to `daedalus/low`.
 
+The blended profile enables `fallback_on_not_found` on the local client.
+When Dynamo is reachable but its model is still registering, a generation
+request can return HTTP 404 before the first event. With the matching
+[Switchyard patch](../submodules/daedalus-switchyard/patches/model-not-found-fallback.patch),
+automatic requests can then use `high` without repeating the local call.
+An explicit alias or a request referring to a stored response or conversation
+keeps the 404. Upgrade the image and routes together. To diagnose an empty
+answer, match the Agent's first model call to the gateway status by correlation
+ID and check whether the Agent received a stream event.
+
 The other shipped profiles use the [Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
 and [task policy](../submodules/daedalus-switchyard/config/routing/four-category.toml).
 Switchyard checks the Decision API's model and context, fits the classification

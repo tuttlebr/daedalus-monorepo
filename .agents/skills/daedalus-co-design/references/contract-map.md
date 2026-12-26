@@ -75,12 +75,12 @@ the model continuation. If a local target resolves to Dynamo, follow the
   that conversation gets a fresh decision.
 - With [blended Stage](../../../../submodules/daedalus-switchyard/config/routing/stage.toml),
   `daedalus` starts at local low and checks recent history on every request.
-  Repeated tool timeouts can switch to local high. Compare the selected
+  Repeated tool timeouts can switch to high. Compare the selected
   target, upstream model and native reasoning controls separately. A profile
   can change effort while keeping the same model or change models at the
   same effort. A previous target header cannot pin the route. Verify the next
-  task in the same conversation with fresh history. Resolve the hosted
-  `daedalus/max` client and its transport from the composed profile.
+  task in the same conversation with fresh history. Resolve both high and
+  max from the composed profile before sending any data to a provider.
 - Target IDs differ from provider model names. Caller fields can override shallow
   target defaults. An explicit alias alone does not prove the emitted effort.
 - Selected TOML can differ from the chart example. Classifier prose/comments can
@@ -96,10 +96,14 @@ the model continuation. If a local target resolves to Dynamo, follow the
 - Count attempts at both the gateway and the Agent. The shipped provider clients
   leave `max_retries` and `timeout_ms` unset. The gateway allows two retries
   before a response and sets no upstream deadline. Decision routes can then
-  try a different `default_target`. Blended Stage can fall back from low to
-  high on the same local endpoint. After streaming starts, the Agent handles
-  retryable transport errors, including Switchyard’s `upstream transport error: `
-  frame, inactivity and eligible decode errors within its own retry budget.
+  try a different `default_target`. Blended Stage can fall back between low
+  and high, which may cross providers. Check the deployed client's
+  `fallback_on_not_found` setting separately from its retry count. A frontend
+  can return 404 while a model is registering. Replay this case on the
+  automatic route and verify the local alias remains pinned.
+  After streaming starts, the Agent uses its own retry budget for inactivity,
+  eligible decode failures and retryable transport errors, including
+  Switchyard’s `upstream transport error: ` frame.
   The final plain-text briefing fallback has its own timeout and skips retries.
   [Agent retry loop](../../../../submodules/daedalus-agent/builder/runtime/src/agent.rs)
 
@@ -175,7 +179,8 @@ merely to validate a skill edit.
   and `chat_template_kwargs.reasoning_effort`. Check the checkpoint's template
   to determine which field the model reads.
   Covers automatic/explicit routing, tool continuation, classifier timeout where applicable,
-  a transient upstream failure, a mid-stream upstream abort, the combined
+  a transient upstream failure, a missing local model on opted-in Stage routes,
+  a mid-stream upstream abort, the combined
   request count under persistent failure, malformed tool rejection, retired
   profiles and the streaming automation-planning forward with its
   correlation ID. A new retry layer or a changed gateway default fails the
