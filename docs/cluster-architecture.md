@@ -9,13 +9,13 @@ flowchart TD
     client["Browser"] --> edge["NGINX · NodePort"]
     subgraph app["Application · daedalus"]
         edge --> web["Next.js frontend and WebSocket server"]
-        web <-->|chat jobs and task status| redis[("Redis · jobs, leases and chat state")]
+        web <-->|chat jobs, manual runs and task status| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
         web <-->|website review, checks and private sign-in| agent
         stream -->|persist output| redis
-        auto["Python autonomous worker"] -->|scheduled run · fixed low| agent
-        auto -->|leases and results| redis
+        auto["Python autonomous worker"] -->|scheduled and manual runs · fixed low| agent
+        auto <-->|queued tasks, leases and results| redis
         agent -->|request or continuation with tool results| router["Switchyard"]
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
@@ -43,6 +43,13 @@ tasks that need verification and changes to results the signed-in user follows.
 The reference deployment assigns only the primary account. The chart also
 supports [personal scheduling](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#personal-scheduling)
 for additional logins with operator-selected tools and individual consent.
+
+When a user selects [**Run Now**](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md)
+on a saved custom automation, the frontend queues one run in Redis for that
+rule and revision. Repeated requests share the queued or running task. The
+worker can run it outside its usual time window while still enforcing pauses,
+verification holds and tool permissions. The next scheduled start stays in
+place even if the manual run overlaps it.
 
 When a task tries to finish before checking a write, the Agent closes write
 access and offers authorized reads of the affected services within the
