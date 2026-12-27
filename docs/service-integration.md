@@ -143,9 +143,13 @@ of the selected tools.
 For scheduled tasks, compare the tool list after connection with the saved
 rule. The Agent filters discovery results and enforces the budget at dispatch.
 Match the backend run ID to the worker's `run_committed` event for the saved
-status. A completed model request can yield a partial outcome. The worker
-checks the report against the task it started. If only the public note is invalid, the next model turn can replace
-that note while the Agent keeps the findings. A missing or blank note requires
+status. A completed model request can yield a partial outcome. If a report
+arrives before a required read after a write, the Agent can offer scoped
+verification reads before requesting a fresh report. Count the writes at
+the destination and check the later read. For memory, compare the recalled
+facts with the intended changes. The worker checks the report against the
+task it started. If only the public result is invalid, the next model turn
+can replace it while the Agent keeps the findings. A missing or blank note requires
 a valid correction. Verify the scheduled follow-up as well as the model's
 response. See [report validation](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#validation).
 

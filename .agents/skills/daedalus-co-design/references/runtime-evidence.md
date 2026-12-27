@@ -134,9 +134,13 @@ Compare explicit saves separately. The frontend and gateway use different IDs.
 For scheduled work, compare `worker_commits` and `worker_backend_pairs` with
 backend outcomes. A unique `run_committed` line after a worker transaction
 can explain a `completed_to_partial` pair. Duplicate commits stay out of the
-totals. Older workers may only log final report rejection. Look for
-`autonomy_report_revised` and `autonomy_summary_recovered` in paired runs.
-Neither proves the worker could save its result. See [L079](learning.md#l079-distinguish-a-preview-a-saved-rule-and-a-committed-outcome).
+totals. Older workers may only log final report rejection. In newer builds
+`autonomy_verification_needed` means a run tried to finish with a write
+still awaiting a read. Check the remaining budget and authorized tools.
+Compare the subsequent read with the intended effect, then check the worker
+commit. Count `autonomy_report_revised` and `autonomy_summary_recovered`
+separately. A repaired report alone cannot establish the effect or a saved
+result. See [L079](learning.md#l079-distinguish-a-preview-a-saved-rule-and-a-committed-outcome).
 
 Check the briefing events in `events_in_paired_runs` even when every run
 completed. A renderer retry can end in sourced text. Inspect the original

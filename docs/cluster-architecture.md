@@ -44,6 +44,14 @@ The reference deployment assigns only the primary account. The chart also
 supports [personal scheduling](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#personal-scheduling)
 for additional logins with operator-selected tools and individual consent.
 
+When a task tries to finish before checking a write, the Agent closes write
+access and offers authorized reads of the affected services within the
+remaining budget. It checks the new report against the worker's schema.
+For example, after a memory write the Agent can recall facts from Hindsight
+to compare with the intended change. If the effect remains uncertain, the
+worker holds that custom task for review. The dashboard shows the full public
+result. Later worker requests use an excerpt of each earlier result.
+
 The frontend saves feedback on a finished attempt in the account's
 `autonomy:<user>:charter:state` Redis key. When the worker claims another
 matching task, it includes recent ratings, corrections and outcomes in the

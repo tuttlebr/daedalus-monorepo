@@ -216,7 +216,12 @@ Apply the release path's scan and signing policy. If a package fix changes the
 digest, repeat the scan, HTTP contracts and reproducing task on the replacement
 image. Before a `Recreate` rollout, check for unfinished backend runs, queued or
 pending stream jobs, and running autonomous actions. After rollout, match
-the ready pods' image IDs to the published image. [Agent release procedure](../../../../submodules/daedalus-agent/docs/operations.md)
+the ready pods' image IDs to the published image. If the runtime reports a
+different OCI index, check the pod spec against the release digest first.
+Retrieve both indices by digest and verify their bytes. Compare the full
+manifest descriptor for the node's OS and architecture. Record a difference
+limited to attestations separately. A changed platform manifest or a missing
+index leaves the running image unverified. [Agent release procedure](../../../../submodules/daedalus-agent/docs/operations.md)
 
 Exercise the hostname and the existing fixed NodePort from a non-node LAN
 client. Give the Agent a synthetic lookup whose second call needs a fresh ID

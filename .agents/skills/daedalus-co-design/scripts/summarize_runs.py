@@ -30,6 +30,7 @@ FAILURES = (
 )
 SIGNALS = (
     "model_call_started",
+    "autonomy_verification_needed",
     "autonomy_summary_recovered",
     "autonomy_report_revised",
     "model_retry_scheduled",

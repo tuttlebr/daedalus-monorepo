@@ -1923,6 +1923,15 @@ validation diagnostic can also describe two different drafts. Exercise both
 changed and identical corrections through the [built service](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
 Check the resulting queue and count writes at the receiving service.
 
+On December 27, 2026 UTC, a run on Agent `2257ba5a` had persisted its
+writes before its report failed. A malformed report closed access to the
+read needed to verify those writes. Reproduce both conditions together.
+In a local replay with both preparation modes, the revised runtime allowed
+an authorized read after the last write, rejected another write and accepted
+a fresh multiline report. Check that an empty recall or a missing grant
+still prevents a success claim. Verify the saved result separately from
+the excerpt in the next task's prompt.
+
 ## L080. Check the recovery model even when effort stays constant
 
 On 20 December 2026 the installed blended profile used high reasoning

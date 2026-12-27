@@ -199,6 +199,18 @@ class RunSummaryTest(unittest.TestCase):
         self.assertEqual(previews["gateway_2xx_targets"], {})
         self.assertNotIn("private", json.dumps(report))
 
+    def test_verification_counts_only_paired_runs_without_exposing_payloads(self):
+        self.log("backend", [
+            event("run_started"),
+            event("autonomy_verification_needed", services=2, rounds=3, note="private"),
+            event("run_finished", outcome="failed"),
+            event("autonomy_verification_needed", "unpaired"),
+        ])
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["events_in_paired_runs"], {"autonomy_verification_needed": 1})
+        self.assertEqual(report["outcomes"], {"failed": 1})
+        self.assertNotIn("private", json.dumps(report))
+
     def test_worker_commit_preserves_partial_results_without_exposing_identifiers(self):
         key = "run_" + "1" * 32
         other = "run_" + "2" * 32
