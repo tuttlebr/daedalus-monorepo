@@ -239,8 +239,9 @@ arguments again before dispatch. MCP annotations alone cannot authorize a
 repair. [Kubernetes tools](../submodules/daedalus-context/k8s-multicluster-mcp/README.md)
 
 The Agent connects directly to [GitHub's MCP server](service-integration.md#github-repositories).
-In chat, each fork, branch creation or file commit needs approval. The
-workflow allows pull request searches and excludes pull request creation.
+In chat, each fork, branch creation or file commit needs approval. Once the
+result is saved, the approving tab submits the next turn to the chat queue.
+The workflow allows pull request searches and excludes pull request creation.
 
 For [place lookups](service-integration.md#place-lookups), the Agent calls
 the geocoding MCP server over the cluster network. The server queries Photon

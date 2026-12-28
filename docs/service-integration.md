@@ -309,9 +309,11 @@ creation and merge are excluded.
 For an edit, use `fork_repository` if needed, then `create_branch` on the fork.
 Check the fork owner and branch before approving a commit. Use
 `create_or_update_file` for one file or `push_files` for a single commit
-across files. Each write ends the current turn for approval. Continue from
-the saved result and verify the commit on the new branch. The token and
-repository rules determine whether GitHub accepts the operation.
+across files. Each write needs separate approval. When the result is saved,
+the approving tab resumes the task in a new chat job. If the chat was closed
+or the next job could not start, use **Continue task** under the latest
+GitHub result. Verify the commit on the new branch. The token and repository
+rules determine whether GitHub accepts the operation.
 
 ### Place lookups
 

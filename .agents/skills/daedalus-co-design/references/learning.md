@@ -2069,6 +2069,12 @@ paths show safe guidance for a recognized denial, keep an unknown outcome
 uncertain and send no second write on a status read. Keep private arguments
 and raw error bodies out of logs and test fixtures.
 
+For a multi-step GitHub task, check that delivery led to a new chat job
+in the same conversation. The approving tab may receive the saved message
+over WebSocket before the HTTP decision returns. Test both delivery orders,
+a delayed save and a reload. Each saved result should lead to at most one
+new job. Confirm that the next write waits for its own approval.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
