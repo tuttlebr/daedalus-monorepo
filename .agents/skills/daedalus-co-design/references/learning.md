@@ -1932,6 +1932,18 @@ a fresh multiline report. Check that an empty recall or a missing grant
 still prevents a success claim. Verify the saved result separately from
 the excerpt in the next task's prompt.
 
+For a display complaint, match the run's completion time to the saved public
+summary. The dashboard refresh time can belong to a newer build. Replay
+that summary through the public projection and the browser without running
+the task again. Pair it with a report that already contains Markdown.
+On December 28, 2026 UTC, Agent `fe0f23b2` rendered the Markdown control
+correctly while both tabs displayed a saved single line as one paragraph.
+In a local browser replay, `05d7bee2` separated the numbered findings in
+the same report without changing the record. Repeat the [plain and formatted
+cases](../../../../submodules/daedalus-agent/frontend/__tests__/components/autonomy/RunSummary.test.tsx)
+after changes to report storage, projection or rendering. This check cannot
+establish the quality of a newly generated report.
+
 ## L080. Check the recovery model even when effort stays constant
 
 On 20 December 2026 the installed blended profile used high reasoning
