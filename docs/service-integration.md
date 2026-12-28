@@ -298,6 +298,21 @@ The Agent distinguishes tool errors, JSON-RPC errors and uncertain transport
 outcomes, and does not automatically replay uncertain mutations. The resulting
 tool output goes into the next model request through Switchyard.
 
+### GitHub repositories
+
+The [Agent workflow](../submodules/daedalus-agent/backend/tool-calling-config.yaml)
+uses the deployment's `GITHUB_PAT` to connect to GitHub's remote MCP server.
+Keep the `X-MCP-Tools` header and the local `include` list in sync. Chat starts
+with `github_mcp_server__connect`. Pull request search is available, while
+creation and merge are excluded.
+
+For an edit, use `fork_repository` if needed, then `create_branch` on the fork.
+Check the fork owner and branch before approving a commit. Use
+`create_or_update_file` for one file or `push_files` for a single commit
+across files. Each write ends the current turn for approval. Continue from
+the saved result and verify the commit on the new branch. The token and
+repository rules determine whether GitHub accepts the operation.
+
 ### Place lookups
 
 In chat, `geocoding_mcp_server__connect` loads two read-only tools from the

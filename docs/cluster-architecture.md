@@ -226,6 +226,7 @@ flowchart TD
     memory -->|Nemotron adapter| embed
     memory -->|LiteLLM adapter| rank
     agent -->|registered tools| mcp["MCP services · Kubernetes, UniFi, Hue and ESPN"]
+    agent -->|repository reads and approved writes| github["GitHub remote MCP server"]
     agent -->|place names or coordinates| geo["Geocoding MCP"]
     geo -->|search or reverse lookup| photon["Photon · OpenStreetMap index"]
 ```
@@ -236,6 +237,10 @@ The Kubernetes MCP server marks inspection operations as read-only during
 tool discovery. The Agent filters each scheduled task's tools and checks
 arguments again before dispatch. MCP annotations alone cannot authorize a
 repair. [Kubernetes tools](../submodules/daedalus-context/k8s-multicluster-mcp/README.md)
+
+The Agent connects directly to [GitHub's MCP server](service-integration.md#github-repositories).
+In chat, each fork, branch creation or file commit needs approval. The
+workflow allows pull request searches and excludes pull request creation.
 
 For [place lookups](service-integration.md#place-lookups), the Agent calls
 the geocoding MCP server over the cluster network. The server queries Photon
