@@ -1944,6 +1944,15 @@ cases](../../../../submodules/daedalus-agent/frontend/__tests__/components/auton
 after changes to report storage, projection or rendering. This check cannot
 establish the quality of a newly generated report.
 
+For a tool-rendered automation, check whether the worker received the
+document as well as the report. On December 28, 2026, a local replay
+against Agent `05d7bee2` sent the rendered HTML back to the report model.
+The saved summary could not hold a full edition. Replay a validated page
+larger than the report limit through the [built service](../../../../submodules/daedalus-agent/builder/migration/autonomy_http_check.py).
+Check the document stored for the exact run, the inline and fullscreen
+views and a rejected report. A successful renderer log or a formatted
+Markdown report alone cannot prove delivery.
+
 ## L080. Check the recovery model even when effort stays constant
 
 On 20 December 2026 the installed blended profile used high reasoning

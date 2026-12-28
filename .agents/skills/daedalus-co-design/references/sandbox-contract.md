@@ -84,8 +84,13 @@ and any other service it calls.
 
 ## Live browser boundary
 
-The Python browser tool signs one action for a trusted chat scope. The worker
-keeps one Firefox context per conversation. References belong to one observation.
+The Python browser tool signs one action for a trusted scope. The worker
+keeps one Firefox context per scope. A saved automation can have a separate
+account and rule revision scope. For [scheduled browsing](../../../../docs/service-integration.md#check-a-saved-automations-browser-and-document),
+verify a public link and an owner sign-in followed by a new run. Observe the
+changed value after a navigation click and count form submissions. Repeat
+with a different owner and a changed rule. A working Chat tab cannot establish
+that the task can recover its own session. References belong to one observation.
 After an uncertain outcome, observe the tab before acting again. The application
 uses the configured vision model for screenshot questions and the offline v1
 workspace for requested downloads. Keep browser network access separate from

@@ -9,13 +9,13 @@ flowchart TD
     client["Browser"] --> edge["NGINX · NodePort"]
     subgraph app["Application · daedalus"]
         edge --> web["Next.js frontend and WebSocket server"]
-        web <-->|chat jobs, manual runs and task status| redis[("Redis · jobs, leases and chat state")]
+        web <-->|chat jobs, manual runs and saved results| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
         stream -->|open SSE request| agent["Rust agent runtime"]
         web <-->|website review, checks and private sign-in| agent
         stream -->|persist output| redis
-        auto["Python autonomous worker"] -->|scheduled and manual runs · fixed low| agent
-        auto <-->|queued tasks, leases and results| redis
+        auto["Python autonomous worker"] <-->|runs at low · reports and HTML| agent
+        auto <-->|queued tasks, leases, results and documents| redis
         agent -->|request or continuation with tool results| router["Switchyard"]
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
@@ -31,7 +31,7 @@ flowchart TD
     python -->|viewport screenshot and question| vision["Configured vision model"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
     explore -->|runtime| shell["OpenShell gateway"]
-    agent -->|export OTLP spans| traces["Phoenix · phoenix"]
+    agent -->|OTLP spans| traces["Phoenix · phoenix"]
 ```
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md)
@@ -50,6 +50,14 @@ rule and revision. Repeated requests share the queued or running task. The
 worker can run it outside its usual time window while still enforcing pauses,
 verification holds and tool permissions. The next scheduled start stays in
 place even if the manual run overlaps it.
+
+For a custom task that produces a validated HTML page, the Agent sends
+the completed report and the page separately over the worker’s event stream.
+The worker commits the document and its run together in Redis. The dashboard
+loads the page by run ID when the user opens the result. The frontend checks
+the signed-in account, retained run and document digest before serving the
+page. The text report remains available if the page expires.
+[Automation document delivery](service-integration.md#check-a-saved-automations-browser-and-document)
 
 When a task tries to finish before checking a write, the Agent closes write
 access and offers authorized reads of the affected services within the
@@ -88,13 +96,15 @@ deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalu
 
 The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool asks Playwright to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
 
-For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current user and conversation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. The worker keeps one Firefox tab per chat by default. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
+For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current account and either a chat or an approved automation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. Each chat or saved automation revision has its own temporary Firefox tab. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
-Firefox can submit searches and authorized forms directly. An optional [website review](service-integration.md#use-websites-from-chat) pauses the agent before a final click. The worker holds the HTTPS control and form state for two minutes. Chat checks ownership and retrieves the site, button or link and visible fields through the Agent API. The review ID stays out of model requests. Approval lets the worker recheck the target and click once. Chat queues a follow-up so the agent can report what the site confirmed. Cancellation closes the tab.
+A [saved task](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/autonomy.md#check-a-website) with `browser_tool` can read a page, ask about a screenshot and follow links or navigation controls by reference. The browser worker checks the live control before clicking. The owner handles form entry and sign-in. The frontend checks the saved rule and account permissions on every private command. **Return to agent** releases the tab. **Run Now** starts a fresh check using the same rule revision.
+
+In Chat, Firefox can submit searches and authorized forms directly. An optional [website review](service-integration.md#use-websites-from-chat) pauses the agent before a final click. The worker holds the HTTPS control and form state for two minutes. Chat checks ownership and retrieves the site, button or link and visible fields through the Agent API. The review ID stays out of model requests. Approval lets the worker recheck the target and click once. Chat queues a follow-up so the agent can report what the site confirmed. Cancellation closes the tab.
 
 For website checks the browser waits in the current tab. The agent can try another source or offer **Finish website check** in Chat. Chat also recognizes a remaining check in the latest browser result. The owner uses the private view to take control. After a click-only check on the same site, the owner can return the current page. The worker invalidates the old controls, and the agent can read the result without repeating the original action.
 
-[Website sign-in](service-integration.md#sign-in-from-chat) goes from Chat through the [NGINX gateway](../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml), the frontend and the Agent API to Firefox in the sandbox. Each private command and frame refresh uses `/api/chat/website-sign-in`. NGINX counts these requests separately from chat starts so the owner can resume the chat after sign-in. The frontend verifies chat ownership on every request. The owner can use the open tab or enter a public HTTPS address if there is no tab. In the latter case, the worker locks the new tab before navigation.
+[Website sign-in](service-integration.md#sign-in-from-chat) goes from Chat or the selected automation through the [NGINX gateway](../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml), the frontend and the Agent API to Firefox in the sandbox. Each private command and frame refresh uses `/api/chat/website-sign-in`. NGINX counts these requests separately from chat starts so the owner can resume the chat after sign-in. For a Chat request the frontend verifies ownership of the conversation. The owner can use the open tab or enter a public HTTPS address if there is no tab. In the latter case, the worker locks the new tab before navigation.
 
 For supported forms, Chat encrypts the credentials with a fresh key from the worker and binds them to the displayed origin. The worker submits standard forms directly to that origin. JavaScript forms need consent on each attempt because the site's scripts and sign-in provider can receive the credentials.
 

@@ -352,6 +352,33 @@ download link. Configure
 `DAEDALUS_ARTIFACT_PUBLISH_URL`, the internal credential and Agent object storage
 alongside the sandbox connection.
 
+### Check a saved automation’s browser and document
+
+Release the Sandbox browser with `follow` support before updating the Agent backend,
+autonomy worker, frontend and workflow together. Keep the existing browser
+endpoint, signing key and website sign-in route. A previous worker or frontend
+can still use the text report. An older browser cannot follow navigation
+references from the new scheduled menu.
+
+For a [website lookup](../submodules/daedalus-agent/docs/autonomy.md#check-a-website),
+check that the saved rule names `browser_tool`. Both the owner relay and the
+worker derive the tab scope from the authenticated account and saved revision.
+Use a disposable site to verify navigation, private sign-in and a subsequent
+**Run Now**. Confirm another task cannot resume the same tab. Check the
+value visible after clicking, as a successful request alone cannot establish
+that the site granted access.
+
+For an HTML daily summary, trace `briefing_renderer_tool` through the
+validated report and the worker’s `autonomy_document` event. The worker
+commits the page and its run together. The frontend fetches the page by
+run ID only when viewed. Compare the rendered page in the dashboard and
+fullscreen with the tool’s output. A short text report is expected alongside
+the page. A rejected report must leave no accessible document.
+
+For a custom page, compare the workspace used by the native sandbox writer
+and the Python HTML collector. They must agree for one signed-in user and
+execution ID. A retry with a new run ID must start with a different workspace.
+
 ### Use websites from Chat
 
 The interactive browser uses Firefox in a separate worker. Install the [browser release](https://github.com/tuttlebr/daedalus-sandbox#interactive-browser)
