@@ -2054,6 +2054,21 @@ synthetic request on the hosted model after an isolated 404. The production
 worker stayed online. Repeat after changes to discovery, routing or stored
 responses.
 
+## L086. Follow an approved MCP call through execution
+
+An Agent run can finish successfully when it hands a pending approval to
+chat. Check the frontend decision and result for the same operation and
+argument digest. The execution endpoint can return HTTP 422 for a tool
+error even when GitHub returned 403. Tool discovery and successful reads
+do not establish write access to the destination.
+
+Check the remote state before considering another attempt. Keep one-use
+approvals spent. Exercise the failure with an isolated peer returning an
+MCP error and a separate lost-response case. Confirm that both execution
+paths show safe guidance for a recognized denial, keep an unknown outcome
+uncertain and send no second write on a status read. Keep private arguments
+and raw error bodies out of logs and test fixtures.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
