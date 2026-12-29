@@ -36,6 +36,17 @@ flowchart TD
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md)
 
+[Create](service-integration.md#connect-the-model-path) runs each job in the
+frontend process.
+The browser submits a job to `/api/images/jobs` and polls for progress.
+The frontend checks the account's Redis records and calls the Agent API
+at `/v1/images/generate` or `/v1/images/edit`. The Python image service
+can request a brief through Responses before it sends the prompt and
+any edit inputs to the configured image provider. Exact prompts skip
+the brief. The browser reads previews and originals through the
+authenticated image route. If the frontend restarts during a job,
+check its status and History before submitting again.
+
 The autonomous worker runs the primary account's schedule while the browser
 is closed. It holds a per-account Redis lease and saves the outcome before
 publishing a status update. Chat uses that signal to fetch counts of custom

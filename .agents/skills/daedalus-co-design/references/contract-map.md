@@ -17,6 +17,12 @@ and the final result. A direct model forward bypasses the Agent loop.
 | Continuation | Match every call ID to its result or error. Compare the original receipt with what survives `output.rs`, `context_management.rs` and `provider.rs`. Verify recovery of omitted details, citations and artifacts. Look for repeated reads, lost corrections and progress text accepted as completion. |
 | Delivery | Follow stream events through the worker, Redis finalization and the client, or check autonomous acceptance. Verify the requested result after reload or download. Exercise cancellation or interruption and check for duplicate actions, stale state and contradictory terminal outcomes. |
 
+For [Create](../../../../submodules/daedalus-agent/builder/visual_media/README.md),
+trace `frontend/pages/api/images/jobs.ts` to `builder/image_api.py` directly.
+Separate the optional Responses brief from image generation or editing.
+Chat invokes the visual media tool as part of a model continuation.
+Check the [image receipt, History and download](learning.md#l087-verify-create-from-submission-through-download).
+
 For [scheduled work](../../../../submodules/daedalus-agent/docs/autonomy.md#personal-scheduling),
 trace the signed-in account through the chart and the worker's actual
 dispatch loop. Test two logins with one busy and the other's browser closed.

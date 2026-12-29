@@ -128,11 +128,23 @@ to `chat` for a Chat-only endpoint. The default is `responses`. When testing a
 provider, send a correction after a provisional verdict and confirm the next
 Agent turn sees the [completed answer](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/responses-accumulation.md#text-responses-for-python-tools).
 
-Create uses streaming Responses to prepare an image brief. When the main
+The Create workspace submits an authenticated job to the Agent frontend
+at `/api/images/jobs`. The frontend checks ownership and capacity in Redis
+and calls the Agent's `/v1/images/generate` or `/v1/images/edit` endpoint.
+Create runs outside the chat worker. It uses the configured image generation
+or augmentation provider directly. The browser polls the job, then reads
+the selected output through the authenticated generated-image route.
+
+Create uses streaming Responses to prepare an optional image brief. When the main
 model endpoint serves only Chat, configure a Responses endpoint with the
 [image prompt settings](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md).
 Check the prompt sent to the image service against the saved image context.
 An exact prompt bypasses this step. Failed planning leaves a visible warning.
+For a lost submission response, use the browser's submission ID to look up
+the existing job. A partial image ID only identifies a preview. Confirm
+the completed event or finished JSON response, the job's final IDs, and
+the [History outcome](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/RELIABILITY.md#image-history-and-job-leases)
+before considering a second request.
 
 For an automation preview, match the Agent's `model_forward_started` event
 with `origin=autonomy_plan` to Switchyard by correlation ID. Then check the

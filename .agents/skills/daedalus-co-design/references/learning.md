@@ -2075,6 +2075,23 @@ over WebSocket before the HTTP decision returns. Test both delivery orders,
 a delayed save and a reload. Each saved result should lead to at most one
 new job. Confirm that the next write waits for its own approval.
 
+## L087. Verify Create from submission through download
+
+Count requests at the image provider as well as the browser. A simulated
+503 in the Agent image client produced three SDK attempts per generate or
+edit call with the library defaults. Check both JSON and streaming modes.
+Drop the browser acknowledgment separately and recover the original job
+by submission ID. Verify another account cannot read it.
+
+The optional brief and the image stream have different completion events.
+The Python image API can name `completed` in the SSE envelope alone. Replay
+that event and a stream cut off after a preview. Race Stop against the
+final write in both orders and compare the terminal job with History.
+Verify transparency on a cached preview and compare downloaded bytes with
+the stored original. Use the Agent's
+[job tests](../../../../submodules/daedalus-agent/frontend/__tests__/pages/api/images/jobs.test.ts)
+and [browser checks](../../../../submodules/daedalus-agent/frontend/e2e/tests/create-rendering.spec.ts).
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
