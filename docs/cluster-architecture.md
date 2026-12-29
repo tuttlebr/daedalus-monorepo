@@ -298,7 +298,11 @@ flowchart TD
     prom -->|read probe results| probe["Blackbox Exporter · HTTP and TCP checks"]
 ```
 
-Cilium replaces kube-proxy and routes traffic through VXLAN tunnels with L7 proxying enabled. XDP load-balancer acceleration is disabled. To inspect DNS traffic for a Daedalus workload, use Hubble and check which DNS visibility policy selects its pods. [DNS visibility policy](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/templates/cilium-dns-visibility.yaml)
+Cilium 1.19.12 programs Service backends from Kubernetes EndpointSlices on each node. The cluster enables kube-proxy replacement, VXLAN tunnels and L7 proxying. XDP load-balancer acceleration is disabled. The kube-proxy DaemonSet also runs and can own the health check ports for Services with local external traffic. The dual-homed ARM worker advertises its wired address to Kubernetes.
+
+URL refresh workers reach CoreDNS, NV-Ingest and the embedding service through ClusterIPs. CoreDNS forwards external queries to the node resolver. For selected public publishers, the cluster maintenance Corefile enables [prefetch and verified fallback](https://github.com/coredns/coredns/blob/v1.14.6/plugin/cache/README.md) for up to 90 seconds after cache expiry. Cluster, LAN and reverse lookups keep their default behavior.
+
+For intermittent timeouts, compare the caller node's Cilium load-balancer map with the ready EndpointSlice addresses. Use Hubble to trace the selected destination and check which [DNS visibility policy](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/templates/cilium-dns-visibility.yaml) selects the workload.
 
 The Rust Agent exports spans to Phoenix over OTLP. Phoenix stores traces in PostgreSQL on a node-local volume. [Agent trace exporter](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/runtime/src/telemetry.rs)
 
