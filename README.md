@@ -2,8 +2,9 @@
 
 Daedalus is a self-hosted AI assistant. Start with the Agent for local
 text chat. Add Switchyard for model routing, Dynamo to serve a local model,
-Sandbox to execute code, Context to search documents, or Hindsight to retain
-user memory. Each submodule has its own release and tests.
+Sandbox to isolate the Agent loop and execute code, Context to search
+documents, or Hindsight to retain user memory. Each submodule has its own
+release and tests.
 
 Daedalus is a personal project by [Brandon Tuttle](https://github.com/tuttlebr).
 It has no company affiliation.
@@ -22,31 +23,54 @@ For the exact version in a checkout, read the same path under
 
 | Application | Ownership | Documentation |
 | --- | --- | --- |
-| Agent | User identity, chat queue, Rust agent loop, tool authorization and artifact publication | [Architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md), [operations](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md) |
+| Agent | Chat queue, trusted backend, Rust Agent worker, tool authorization and artifact publication | [Architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md), [operations](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md) |
 | Switchyard | Model routing, classification, provider translation and streaming | [README](https://github.com/tuttlebr/daedalus-switchyard/blob/main/README.md) |
-| Sandbox | Bubblewrap execution and offline verification; separate exploration v2 service | [README](https://github.com/tuttlebr/daedalus-sandbox/blob/main/README.md) |
+| Sandbox | OpenShell worker broker, v1 commands and checks, durable v2 experiments, offline WebKit previews and live Firefox | [Architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md), [operations](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-operations.md) |
 | Context | Curated ingestion, retrieval, embedding/reranking and infrastructure MCP services | [README](https://github.com/tuttlebr/daedalus-context/blob/main/README.md) |
 | Hindsight | Durable memory API deployment, adapted upstream images and persistent storage | [Agent integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md) |
 | Dynamo | Local inference gateway, model recipes and serving runtimes | [Recipe guide](https://github.com/tuttlebr/daedalus-dynamo/blob/main/docs/model-recipes.md) |
 
+## How a request runs on Kubernetes
+
+The reference deployment runs each model-directed Rust Agent loop in a
+fresh **OpenShell 0.1.14** sandbox. The worker proposes model and tool calls.
+The trusted backend holds credentials, checks user permissions and approvals,
+and makes the authorized requests. When a tool returns, the worker uses its
+result to decide the next step.
+
 ```mermaid
-flowchart LR
-    User --> Agent
-    Agent -->|model request and tool continuation| Switchyard
+flowchart TD
+    User --> Chat[Chat and stream worker]
+    Chat --> Agent[Trusted Agent backend]
+    Agent <-->|run and tool requests| Broker[Private worker broker]
+    Broker <--> Loop[OpenShell Agent worker]
+    Agent -->|model requests and continuations| Switchyard
     Switchyard -->|hosted target| Provider[Hosted provider]
     Switchyard -->|local serving target| Dynamo
     Switchyard -.->|classifier profiles only| Classifier[Decision service]
-    Agent -->|direct tool calls| Sandbox
+    Agent --> V1[v1 command API]
+    V1 --> Broker
+    Broker -->|generated code| Command[OpenShell command sandbox]
+    Broker -->|standalone render-html| Preview[Single-use offline WebKit pod]
+    Agent -->|signed grant| V2[v2 exploration API]
+    V2 --> Job[OpenShell experiment sandbox]
+    Agent -->|signed browser actions| Browser[Independent live Firefox service]
     Agent -->|direct retrieval, ingestion, MCP| Context
     Agent -->|bank-scoped memory| Hindsight
     Context --> Storage[Milvus and document sources]
 ```
 
-Switchyard can send a request to a hosted provider or a local model through
-Dynamo. The Agent contacts Sandbox, Context and Hindsight directly.
-When a model requests a tool, the Agent checks the call, executes it and sends
-the result in the next model request. Switchyard streams the selected provider's
-reply.
+Generated code runs separately from the Agent worker. Only the fixed
+`render-html` command uses a one-use WebKit pod with no network egress. Live
+websites open in Firefox through a separate service with its own session
+and network policy. The [cluster map](docs/cluster-architecture.md) shows
+the qualified nodes, gateway, storage and monitoring paths.
+
+To trace a run, match the backend's worker request ID in Phoenix to the
+broker's launch and deletion records. A generated command has its own
+request ID and sandbox ID. Prometheus scrapes the gateway's internal metrics.
+See [execution and artifact delivery](docs/service-integration.md#connect-execution-and-artifacts)
+for the identifiers and retry rules.
 
 ## Start developing
 
@@ -109,11 +133,11 @@ separately. Use the same embedding model revision and role templates for queries
 and ingested documents. Check collection state and run a known query through
 the Agent to verify that it cites the expected passage.
 
-Sandbox v1 supports authenticated discovery and structured execution requests.
-If the connection drops after an execution POST, the command may have run.
-Files stay on the serving pod until they expire or the pod is replaced. To give a
-user a download link, the Agent collects the file and publishes it through the
-frontend. Exploration v2 uses signed grants, durable jobs and file snapshots.
+Sandbox v1 supports authenticated discovery, synchronous commands and offline
+checks. A dropped connection after an execution POST leaves the outcome
+uncertain. A workspace ID retains files on one API pod until expiry or
+replacement. Exploration v2 uses scoped grants, asynchronous jobs and durable
+file snapshots. The Agent publishes selected files through the frontend.
 
 For the settings at each end of a connection, see the [service integration guide](docs/service-integration.md).
 
@@ -129,6 +153,14 @@ git submodule update --init --recursive
 
 For a partial checkout, repeat the selective update in [Start developing](#start-developing)
 in place of the recursive update.
+
+For the isolated Agent, build the backend and the
+[`openshell-worker` image](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/sandbox-exploration.md#isolate-the-agent-loop)
+from the same Agent revision. Follow the [worker rollout order](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-operations.md#worker-rollout-and-rollback).
+Qualify each node, pass the worker digest to the Sandbox deployment as
+`OPENSHELL_AGENT_IMAGE`, and verify the broker and both APIs before enabling
+`agentWorker.enabled`. The reference site enables it. The base Agent chart
+and local chat setup run the loop in the backend by default.
 
 From Agent, Switchyard, Sandbox or Context, `make deploy` builds and publishes
 the selected repository-owned images, then upgrades the existing Kubernetes

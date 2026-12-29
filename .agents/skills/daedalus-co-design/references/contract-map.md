@@ -9,6 +9,12 @@ and [tool contracts](../../../../submodules/daedalus-agent/docs/tool-correctness
 to find the code that ran. Compare the request, a tool-backed continuation
 and the final result. A direct model forward bypasses the Agent loop.
 
+Check `agentWorker.enabled` and the backend's `DAEDALUS_AGENT_BOUNDARY`.
+For OpenShell, trace `builder/runtime/src/worker.rs`, `worker/host.rs` and
+`worker/model.rs` alongside the [Sandbox contract](sandbox-contract.md).
+The host applies identity, permissions and credentials. A nested command
+has a different sandbox and request ID from the model-directed worker.
+
 | Stage | What to trace |
 | --- | --- |
 | Intake | Follow the actual caller through `frontend/server/chat/`, `frontend/server/compat/` or the autonomous worker. Check authenticated identity, requested model, approvals, history and job ownership against the backend request. |

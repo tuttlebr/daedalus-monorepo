@@ -1,19 +1,24 @@
 # Developing across Daedalus services
 
-The Agent sends model requests to Switchyard and calls tools directly. A
-tool-backed answer passes through both connections before it reaches the user.
+The reference Kubernetes deployment separates the Agent's model-directed
+loop from the trusted backend. The backend streams model requests through
+Switchyard and calls authorized tools directly. Local chat runs the same loop
+in the backend process.
 
 ## Follow a tool-backed answer
 
 ```mermaid
 sequenceDiagram
     participant UI as Frontend and stream worker
-    participant Agent as Rust agent runtime
+    participant Agent as Trusted Agent backend
+    participant Runtime as OpenShell Agent worker
     participant Gateway as Switchyard
     participant Judge as Decision service
     participant Model as Answering provider
     participant Tool as Context or Sandbox API
     UI->>Agent: Authenticated chat request (SSE)
+    Agent->>Runtime: Start a fresh worker through the private broker
+    Runtime->>Agent: Request a model turn
     Agent->>Gateway: History and available tool schemas
     alt Blended automatic route
         Gateway->>Gateway: Evaluate recent history locally
@@ -23,21 +28,28 @@ sequenceDiagram
     end
     Gateway->>Model: Request with selected target defaults
     Model-->>Gateway: Streamed response with tool call
-    Gateway-->>Agent: Tool call and terminal completion
+    Gateway-->>Agent: Model stream
+    Agent-->>Runtime: Forward events through completion
+    Runtime->>Agent: Propose a complete tool call
     Agent->>Tool: Validated, authorized tool call
     Tool-->>Agent: Result and source or execution metadata
+    Agent-->>Runtime: Model-visible tool result
+    Runtime->>Agent: Request continuation
     Agent->>Gateway: History including tool result
     Note over Agent,Gateway: The continuation carries the serving target
     Note over Gateway: Stage evaluates the result. A task classifier reuses the target.
     Gateway->>Model: Continue on the resulting target
     Model-->>Gateway: Streamed answer
     Gateway-->>Agent: Answer events
+    Agent-->>Runtime: Forward model stream
+    Runtime-->>Agent: Answer and terminal event
     Agent-->>UI: Run events and completion
 ```
 
-The Agent waits for a complete model response before executing its proposed
-tools. A single run can retrieve documents from Context, execute code in
-Sandbox and use both results in the next model call.
+The backend supplies credentials and checks approvals. A single Agent worker
+can request a document from Context, use the v1 API to run a program in a
+separate OpenShell sandbox and include both results in the next model call.
+The broker handles the private worker connection and confirms teardown.
 
 The frontend authenticates users, admits jobs and stores chat state in Redis.
 Stream workers consume backend SSE, persist output and notify the browser over
@@ -353,7 +365,9 @@ Choose the API according to the work:
 | Identity | Shared bearer key plus trusted opaque workspace ID | Signed owner/conversation/profile grant |
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
 
-The Kubernetes configuration routes both tools through OpenShell 0.1.14.
+OpenShell 0.1.14 runs general v1 commands and v2 experiments. The private
+broker launches Agent and command workers. The exploration controller
+launches durable jobs directly through the gateway.
 For a staged upgrade, install clients that accept both `bubblewrap` and
 `openshell` on v1 discovery before changing the executor. Preserve the v1
 Service, bearer key, routes and workspace identity. Install the private

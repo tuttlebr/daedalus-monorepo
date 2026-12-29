@@ -1,6 +1,10 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, the Rust Agent runs tools and sends their results back through Switchyard's Responses API. The blended profile starts automatic requests on local Inkling. A retry or continuation can send the conversation and tool results to OpenRouter. Select `daedalus/low` to keep model generation local.
+On the reference cluster, each Rust Agent loop runs in OpenShell 0.1.14.
+The trusted backend authorizes tool calls and sends model requests through
+Switchyard's Responses API. The blended profile starts automatic requests on
+local Inkling. A retry or continuation can send the conversation and tool
+results to OpenRouter. Select `daedalus/low` to keep model generation local.
 
 ## System overview
 
@@ -109,7 +113,18 @@ user's Redis tool-output cache under pressure. A model can reopen an exact
 document or sandbox result by reference. The live workflow selects the
 deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/long-running-workflows.md#context-during-a-run) · [Gateway target metadata](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md)
 
-The v1 API runs each synchronous command in a fresh OpenShell sandbox and keeps accepted workspace snapshots in pod-local storage. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool calls the fixed `render-html` command to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
+The v1 API sends general commands and offline checks to fresh OpenShell
+sandboxes. It keeps accepted workspace snapshots on the serving API pod.
+Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the
+workflow tool.
+
+For visual review, the Agent stages the site in that workspace. Its Python
+visual media tool calls the standalone `render-html` command. The broker sends
+the files to a single-use WebKit pod with no egress. The tool sends the
+screenshot to the configured vision model and returns observations and layout
+measurements to the Agent. When the user requests the page itself, the HTML
+response tool collects the standalone file for the chat preview.
+[HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current account and either a chat or an approved automation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. Each chat or saved automation revision has its own temporary Firefox tab. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
