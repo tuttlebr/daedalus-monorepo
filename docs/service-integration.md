@@ -83,7 +83,7 @@ reasoning settings for each target, including fallbacks.
 
 The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
 uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
-Automatic requests start on `low` with the local `inkling-codex` adapter.
+Automatic requests start on `low` with the local `thinkingmachines/Inkling-2-Mini` base model.
 Repeated tool timeouts or a local availability failure can switch the
 request to `high`. OpenRouter receives the conversation and tool results
 for both `high` (Mistral 5 Nano) and explicit `max` (Mistral 5 Flash).

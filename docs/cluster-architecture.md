@@ -118,7 +118,7 @@ For durable work, the Agent sends a signed grant to the exploration API. The exp
 flowchart TD
     router["Switchyard · stage router"] -->|high · Mistral 5 Nano| hosted["OpenRouter · mistral/eu"]
     router -->|explicit max · Mistral 5 Flash| hosted
-    router -->|low · inkling-codex| front
+    router -->|low · Inkling-2-Mini base model| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
         gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
@@ -159,7 +159,7 @@ Nano for `high` and Mistral 5 Flash for `max`. Both enable reasoning and
 restrict provider selection to `mistral/eu` with provider fallback disabled.
 
 The `low` target calls the Dynamo frontend directly. It uses the
-`inkling-codex` adapter on `thinkingmachines/Inkling-2-Mini` and defaults
+`thinkingmachines/Inkling-2-Mini` base model and defaults
 to `high` for `chat_template_kwargs.reasoning_effort`.
 Switchyard reports a 524,288-token context window for this target. The inference
 Gateway sends model listings to the catalog and routes both the base model
