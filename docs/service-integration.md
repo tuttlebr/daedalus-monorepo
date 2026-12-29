@@ -345,13 +345,33 @@ attribution when displaying results.
 
 Choose the API according to the work:
 
-| | Bubblewrap v1 | Exploration v2 |
+| | Synchronous v1 | Exploration v2 |
 | --- | --- | --- |
 | Agent tool | `llm_sandbox_tool` | `sandbox_exploration_tool` |
 | Configuration | `LLM_SANDBOX_BASE_URL`, `LLM_SANDBOX_API_KEY` | `EXPLORATION_BASE_URL`, `EXPLORATION_GRANT_KEY` |
 | Request | Synchronous command with optional staged/collected files | Submit a run, then poll its status |
 | Identity | Shared bearer key plus trusted opaque workspace ID | Signed owner/conversation/profile grant |
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
+
+The Kubernetes configuration routes both tools through OpenShell 0.1.14.
+For a staged upgrade, install clients that accept both `bubblewrap` and
+`openshell` on v1 discovery before changing the executor. Preserve the v1
+Service, bearer key, routes and workspace identity. Install the private
+broker with the exploration stack before the v1 adapter. Deploy the matching
+Agent worker digest there before enabling `agentWorker.enabled` on the backend.
+See [worker rollout and rollback](../submodules/daedalus-sandbox/docs/exploration-operations.md#worker-rollout-and-rollback).
+
+The isolated Agent loop asks the trusted backend to stream model calls or
+execute scoped tools. The backend still selects Switchyard, authenticates
+each tool request and owns publication. A generated command gets its own
+workload. Only a standalone `render-html` request selects an offline WebKit
+Pod. The private broker authenticates that Pod over mutual TLS and waits for
+its UID to disappear before allowing the workspace update. Correlate previews
+by request ID and Pod UID. Live Firefox sessions stay on the signed browser
+service. Match the worker request ID in the backend's Phoenix span to the
+broker's sandbox ID and deletion result. If the supervisor trace relay is
+enabled, use the same ID to find its worker span. Keep command request IDs
+distinct from exploration run IDs and per-call Switchyard IDs.
 
 V1 discovers `/v1/commands` (an alias of `/v1/capabilities`) and executes
 `POST /v1/execute`. The Agent's `list_commands` reports the lower of the

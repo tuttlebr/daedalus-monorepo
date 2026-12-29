@@ -3,18 +3,26 @@
 Roots: `submodules/daedalus-agent` and `submodules/daedalus-sandbox`. Paths in
 the table are relative to those roots. Recheck current source and each owner's
 `AGENTS.md`; sandbox-local maintenance instructions apply when editing that repo.
-Bubblewrap execution, interactive browsing and exploration v2 have separate
+Synchronous v1 execution, interactive browsing and exploration v2 have separate
 service endpoints and lifecycles. Trace the service that owns the operation
 and any other service it calls.
+
+For an OpenShell upgrade, exercise the rendered admission Deployment and
+ConfigMap together. Verify the namespace field reference, then check actual
+workload placement on each candidate before expanding the release selector.
+Match the backend trace's worker request ID to a broker start and confirmed
+deletion. A tool that runs code should have a distinct command request and
+sandbox ID. Check the active Prometheus target and a returned metric sample.
 
 | Boundary | Agent source | Sandbox source | Compatibility check |
 | --- | --- | --- | --- |
 | Tool exposure and discovery | `backend/tool-calling-config.yaml`, `builder/runtime/src/preparation.rs`, `builder/runtime/src/llm_sandbox.rs`, `builder/runtime/resources/llm-sandbox.json` | `sandbox_server.py`: `capabilities`, HTTP handlers | Readiness, authentication, advertised commands, shell grammar, limits and cached capability validation agree. |
-| Execution and result decoding | `builder/runtime/src/llm_sandbox.rs`; Python adapter `builder/llm_sandbox/src/llm_sandbox/llm_sandbox_function.py` | `sandbox_server.py`: `_parse_spec`, `BubblewrapRunner`, execution handler | Request schema, status, timeout, truncation, collection and uncertain outcomes retain their meaning. |
+| Execution and result decoding | `builder/runtime/src/llm_sandbox.rs`; Python adapter `builder/llm_sandbox/src/llm_sandbox/llm_sandbox_function.py` | `sandbox_server.py`, `command_client.py`, `command_worker.py`, `exploration/broker.py` | Request schema, status, timeout, truncation, collection and uncertain outcomes retain their meaning. |
+| Optional model loop | `builder/runtime/src/worker.rs`, `builder/runtime/src/worker/host.rs`, `builder/runtime/src/worker/model.rs` | `exploration/broker.py`, `exploration/runtime.py`, `charts/exploration/templates/workers.yaml` | Exercise startup and a real model/tool continuation in the minimal worker image. Check identity, approval, scoped tools, exit and confirmed teardown. |
 | Offline lint/type checks | Tool argv and result handling in the same adapters | `tooling/verify.py`, `tooling/install.py`, `tooling/README.md`, image-owned configs in `tooling/`, `Dockerfile` | Installed wrapper, allowlist, discovery, staged dependencies and checker semantics agree. |
 | Workspaces and artifacts | Adapter scope/staging/publication; `frontend/pages/api/internal/sandboxArtifacts.ts`, `frontend/server/sandboxArtifactStore.ts` | `sandbox_server.py`: workspace locking, expiry, staging and collection | Trusted user/conversation isolation, file limits, pod-local persistence and authenticated download publication agree. |
 | Inline HTML delivery | `sandbox_html_response_tool` collects the named file and ends the turn with its content | Workspace file collection | Return the complete self-contained page from the authenticated conversation. Verify the preview after chat reload. |
-| Visual HTML review | `builder/visual_media/src/visual_media/visual_media_function.py` calls the Python sandbox adapter and the configured comprehension model | `tooling/render-html.cjs`, Playwright WebKit in the toolbox | The same authenticated conversation can stage and render the page. Check the pixels at both viewports through the vision tool and reject incomplete frames. |
+| Visual HTML review | `builder/visual_media/src/visual_media/visual_media_function.py` calls the Python sandbox adapter and the configured comprehension model | `tooling/render-html.cjs`, `exploration/preview.py`, `preview_worker.py`, `charts/exploration/templates/preview.yaml` | The same authenticated conversation can stage and render the page. Verify the single-use Pod UID and denied egress in Kubernetes. Check the pixels at both viewports through the vision tool and reject incomplete frames. |
 | Live website interaction | `builder/llm_sandbox/src/llm_sandbox/browser.py`, `builder/daedalus_runtime/tool_contracts.py` and the configured visual media tool | `browser/server.cjs`, `browser/session.cjs`, `browser/network.cjs`, `charts/browser/`, `deploy/browser.sh` | Verify signed conversation scope, stale control rejection, screenshot analysis, isolated download staging and expiry. |
 | Deployment | `.env.example`, `helm/daedalus/` | `charts/llm-sandbox/`, `custom-values.yaml`, `docker-compose.yaml`, `Dockerfile` | Actual endpoint, credential reference, image/rootfs, allowlist, resource limits and network policy match the consumer. |
 
@@ -35,8 +43,10 @@ and any other service it calls.
   Sandbox execution event. Keep an over-limit request as a rejection control.
 - Prefer structured `argv` and `files`/`collect`. The outer `command` grammar
   reports `shellExpansions: false`; that does not remove interpreter semantics
-  inside explicitly allowed Bash/Python scripts. Bubblewrap is the isolation
-  boundary. Preserve its network, filesystem and resource constraints.
+  inside explicitly allowed Bash/Python scripts. Check the actual discovery result.
+  Kubernetes targets OpenShell. Compose and older deployments can use Bubblewrap.
+  Validate both accepted modes and rejection of unknown modes in Rust and Python.
+  Keep interactive Firefox on its separate signed path.
 - Lint/check wrappers accept workspace-relative paths, not arbitrary checker
   flags, and do not apply fixes. They use fixed/generated checker configuration;
   a repository's normal checker configuration may not be applied. Missing files
@@ -66,7 +76,7 @@ and any other service it calls.
   and affected frontend artifact tests. Inspect
   `builder/migration/llm_sandbox_check.py` and `llm_sandbox_http_check.py` before
   use: synthetic acceptance peers test adapter parity/HTTP integration, not the
-  real Bubblewrap image or installed lint tools. Report ignored tests as gaps.
+  real execution boundary or installed lint tools. Report ignored tests as gaps.
 - Sandbox: `python3 -m unittest discover -s tests -v`, particularly
   `test_sandbox_server.py` and `test_verification.py`; relevant pre-commit gates
   and Helm lint for affected profiles. Use `tests/smoke_verification.py` inside

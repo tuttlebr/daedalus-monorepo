@@ -87,6 +87,23 @@ tool traces. Use observed run/correlation IDs for trace validation. A caller's
 output-token limit does not bound internal model work. Keep app probes focused
 and bounded; use isolated backend fixtures for mutating or lengthy workflows.
 
+## Check storage before building images
+
+Prefer a builder outside the serving cluster. Locate the actual build daemon,
+its cache and temporary directories, and the filesystems used by kubelet
+and the container runtime. Check space and inodes there, including on any
+workers that will unpack the images. Namespace isolation leaves these
+[storage resources shared](learning.md#l088-check-the-build-host-as-well-as-the-worker).
+
+For shared storage, read the effective eviction thresholds and reserve room
+for normal writes and the peak simultaneous footprint of build layers,
+unpacked images, cache and exports. If that margin is unknown or insufficient,
+move the build to isolated storage. Run large builds serially and watch free
+space, node conditions and eviction events through cleanup. Stop before
+consuming the reserve. Remove only artifacts owned by the experiment.
+After pressure, check affected controllers, endpoints and ordinary LAN
+application paths even if the test namespace stayed healthy.
+
 ## Start with a matched baseline
 
 For model behavior, use real models and controlled synthetic data. For dependency

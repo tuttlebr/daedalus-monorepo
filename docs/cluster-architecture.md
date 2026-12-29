@@ -11,7 +11,7 @@ flowchart TD
         edge --> web["Next.js frontend and WebSocket server"]
         web <-->|chat jobs, manual runs and saved results| redis[("Redis · jobs, leases and chat state")]
         redis -->|claim job| stream["Stream worker"]
-        stream -->|open SSE request| agent["Rust agent runtime"]
+        stream -->|open SSE request| agent["Trusted Rust backend"]
         web <-->|website review, checks and private sign-in| agent
         stream -->|persist output| redis
         auto["Python autonomous worker"] <-->|runs at low · reports and HTML| agent
@@ -23,14 +23,18 @@ flowchart TD
     router -->|high and explicit max| hosted["OpenRouter"]
     router -->|low| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
-    agent -->|workspace files and commands| sandbox["Bubblewrap sandbox · llm-sandbox"]
+    agent <-->|model turns and authorized tool calls| broker["Private worker broker · daedalus-exploration"]
+    agent -->|workspace files and commands| sandbox["v1 API · llm-sandbox"]
+    sandbox -->|isolated execution| broker
+    broker -->|fixed render-html| preview["Single-use offline WebKit Pod"]
+    broker -->|separate Agent and command workloads| shell["OpenShell 0.1.14 gateway"]
     python -->|render or collect staged HTML, stage downloads| sandbox
     python -->|signed browser actions| browser["Firefox browser worker · llm-sandbox"]
     browser -->|HTTP and HTTPS via local proxy| public["Public websites and identity providers"]
     browser -->|controls, text, checks, reviews and requested frames| python
     python -->|viewport screenshot and question| vision["Configured vision model"]
     agent -->|signed grants| explore["Exploration API · daedalus-exploration"]
-    explore -->|runtime| shell["OpenShell gateway"]
+    explore -->|offline exploration jobs| shell
     agent -->|OTLP spans| traces["Phoenix · phoenix"]
 ```
 
@@ -105,7 +109,7 @@ user's Redis tool-output cache under pressure. A model can reopen an exact
 document or sandbox result by reference. The live workflow selects the
 deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/long-running-workflows.md#context-during-a-run) · [Gateway target metadata](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md)
 
-The workflow registers Bubblewrap for synchronous commands in a pod-local workspace. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool asks Playwright to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
+The v1 API runs each synchronous command in a fresh OpenShell sandbox and keeps accepted workspace snapshots in pod-local storage. Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the workflow tool. For visual review, the Agent stages the site in that workspace. Its Python visual media tool calls the fixed `render-html` command to render a viewport in offline WebKit, sends the screenshot to the configured vision model, and returns the observations and layout measurements to the Agent. When the user requests the page itself, the HTML response tool collects the final standalone file from that workspace. The Agent streams it directly to the chat preview. [HTML review and delivery](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/visual_media/README.md#review-a-sandbox-site)
 
 For live websites, the [Agent browser tool](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/llm_sandbox/src/llm_sandbox/browser.py) signs each action for the current account and either a chat or an approved automation. The [browser worker](https://github.com/tuttlebr/daedalus-sandbox/tree/main/charts/browser) runs in its own pod. Its init container derives a signing key from the sandbox Secret. Each chat or saved automation revision has its own temporary Firefox tab. After each action it waits briefly for page updates and returns fresh control references from the main page and visible frames. When a link requests a new tab, the Agent can use the returned URL to open it in the current tab. The Agent sends requested screenshots to the vision model and stages explicit downloads in the offline workspace. The worker's local proxy checks destination addresses and its Cilium policy permits DNS and public web traffic. Browser state expires on idle or pod replacement.
 
@@ -122,6 +126,26 @@ For supported forms, Chat encrypts the credentials with a fresh key from the wor
 The worker blocks agent access while the owner controls the tab or a login needs another step. Private commands and masked page images travel encrypted through the same API. The owner can reconnect, discard the tab or return control on the original site. After private typing, a change of site, a detected password or code field, or a private sign-in, the worker opens a clean tab with matching cookies. It drops the previous document and its local and session storage. Chat sends a fixed follow-up message through the queue so the agent can check access and resume the task.
 
 For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
+
+The [0.1.14 integration](service-integration.md#connect-execution-and-artifacts)
+uses a cluster-only broker at `exploration-workers` on TCP 8443. Each model
+run has its own Rust worker inside OpenShell. The backend holds provider and
+service credentials, enforces approvals, and executes authorized tool requests.
+A generated command gets its own sandbox. Only a standalone `render-html`
+request goes to a single-use WebKit Pod with no egress. The broker verifies
+teardown before a result can replace the previous workspace snapshot. Live
+Firefox sessions keep their own Service and authorization.
+
+The `daedalus.ai/exploration-qualified=openshell-0.1.14` selector admits
+`daedalus-01`, `daedalus-02` and `daedalus-04`. Kubernetes can schedule new
+Agent workers, commands, durable jobs and WebKit previews on any of the three
+nodes. The broker and gateway each have one replica. A node failure can
+interrupt a running sandbox or lose a v1 pod's local workspace.
+
+Requalify a node after changes to its kernel, container runtime, networking,
+workload images or admission policy. The previous 0.1.4 selector matches no
+nodes. Before a downgrade, verify that a worker meets the older runtime's
+requirements and restore its matching label.
 
 ## Model routing, weights and GPU execution
 
@@ -292,6 +316,7 @@ flowchart TD
     agent["Rust agent runtime"] -->|OTLP spans| phoenix["Arize Phoenix"]
     phoenix --> traces[("PostgreSQL · node-local volume")]
     prom["Prometheus"] -->|scrape metrics| targets["Application, inference gateway, Phoenix and Cilium/Hubble"]
+    prom -->|internal metrics on port 9090| gateway["OpenShell gateway"]
     prom -->|scrape GPU metrics| dcgm["NVIDIA DCGM Exporter"]
     operator["Prometheus Operator"] -->|reconciles| prom
     prom -->|send alerts| alerts["Alertmanager"]
@@ -303,6 +328,11 @@ Cilium 1.19.12 programs Service backends from Kubernetes EndpointSlices on each 
 URL refresh workers reach CoreDNS, NV-Ingest and the embedding service through ClusterIPs. CoreDNS forwards external queries to the node resolver. For selected public publishers, the cluster maintenance Corefile enables [prefetch and verified fallback](https://github.com/coredns/coredns/blob/v1.14.6/plugin/cache/README.md) for up to 90 seconds after cache expiry. Cluster, LAN and reverse lookups keep their default behavior.
 
 For intermittent timeouts, compare the caller node's Cilium load-balancer map with the ready EndpointSlice addresses. Use Hubble to trace the selected destination and check which [DNS visibility policy](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/templates/cilium-dns-visibility.yaml) selects the workload.
+
+The OpenShell gateway exposes internal metrics through the `exploration-runtime`
+ServiceMonitor. Match the backend worker request ID to the broker's launch
+and completion events to verify sandbox identity and teardown. For WebKit,
+use the preview Pod UID. The production worker trace relay is disabled.
 
 The Rust Agent exports spans to Phoenix over OTLP. Phoenix stores traces in PostgreSQL on a node-local volume. [Agent trace exporter](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/runtime/src/telemetry.rs)
 

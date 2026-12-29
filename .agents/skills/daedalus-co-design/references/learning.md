@@ -2092,6 +2092,21 @@ the stored original. Use the Agent's
 [job tests](../../../../submodules/daedalus-agent/frontend/__tests__/pages/api/images/jobs.test.ts)
 and [browser checks](../../../../submodules/daedalus-agent/frontend/e2e/tests/create-rendering.spec.ts).
 
+## L088. Check the build host as well as the worker
+
+**Verified** during Sandbox qualification on 2026-12-29, 16:45–16:53 UTC
+(parent `0aa96f69365c`, Sandbox base `245d86cf409e`). Kubernetes reported
+ephemeral-storage evictions on a serving node hosting a test image build.
+The disposable workloads ran on a different node. The build overlapped the
+evictions, but its share of concurrent writes is unknown. Replacement pods
+changed endpoint addresses while Service ports and release revisions held.
+Verify recovery through authenticated and anonymous LAN requests.
+
+Use the [storage check](optimization-loop.md#check-storage-before-building-images)
+before building or importing images. Reassess whenever the builder, mount
+layout, cache policy, eviction thresholds or image stages change. A dedicated
+builder still leaves image pulls and unpacking on the destination workers.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
