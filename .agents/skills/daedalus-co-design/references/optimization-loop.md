@@ -106,6 +106,16 @@ application paths even if the test namespace stayed healthy.
 
 ## Start with a matched baseline
 
+For Agent overhead, time admission to the first Switchyard request, first
+useful text and stream completion on both sides of that same call. Include
+the time from the last provider event to the Agent's terminal frame. For a
+synthetic text-only case, compare with a direct Switchyard call from the
+same location using the full model input and fresh correlation IDs. Record
+tools, input tokens, cache hits and generated length. A bare prompt measures
+a different workload. Separate cold preparation from warm turns and client
+network time. Keep credentials and payloads private. Never replay real user
+traffic or side effects to obtain timings.
+
 For model behavior, use real models and controlled synthetic data. For dependency
 or fault behavior, use deterministic peers until the candidate passes. Include
 the motivating task, a distinct task that could regress and a failure/recovery

@@ -1,9 +1,8 @@
 # Developing across Daedalus services
 
-The reference Kubernetes deployment separates the Agent's model-directed
-loop from the trusted backend. The backend streams model requests through
-Switchyard and calls authorized tools directly. Local chat runs the same loop
-in the backend process.
+The reference Kubernetes deployment and local chat run the Agent loop in
+the Rust backend. It streams model requests through Switchyard and calls
+authorized tools directly.
 
 ## Follow a tool-backed answer
 
@@ -11,14 +10,12 @@ in the backend process.
 sequenceDiagram
     participant UI as Frontend and stream worker
     participant Agent as Trusted Agent backend
-    participant Runtime as OpenShell Agent worker
     participant Gateway as Switchyard
     participant Judge as Decision service
     participant Model as Answering provider
     participant Tool as Context or Sandbox API
     UI->>Agent: Authenticated chat request (SSE)
-    Agent->>Runtime: Start a fresh worker through the private broker
-    Runtime->>Agent: Request a model turn
+    Agent->>Agent: Prepare memory, history and allowed tools
     Agent->>Gateway: History and available tool schemas
     alt Blended automatic route
         Gateway->>Gateway: Evaluate recent history locally
@@ -29,31 +26,24 @@ sequenceDiagram
     Gateway->>Model: Request with selected target defaults
     Model-->>Gateway: Streamed response with tool call
     Gateway-->>Agent: Model stream
-    Agent-->>Runtime: Forward events through completion
-    Runtime->>Agent: Propose a complete tool call
+    Agent->>Agent: Check tool arguments, scope and approval
     Agent->>Tool: Validated, authorized tool call
     Tool-->>Agent: Result and source or execution metadata
-    Agent-->>Runtime: Model-visible tool result
-    Runtime->>Agent: Request continuation
     Agent->>Gateway: History including tool result
     Note over Agent,Gateway: The continuation carries the serving target
     Note over Gateway: Stage evaluates the result. A task classifier reuses the target.
     Gateway->>Model: Continue on the resulting target
     Model-->>Gateway: Streamed answer
     Gateway-->>Agent: Answer events
-    Agent-->>Runtime: Forward model stream
-    Runtime-->>Agent: Answer and terminal event
     Agent-->>UI: Run events and completion
 ```
 
-The backend supplies credentials and checks approvals. A single Agent worker
-can request a document from Context, use the v1 API to run a program in a
-separate OpenShell sandbox and include both results in the next model call.
-The broker handles the private worker connection and confirms teardown.
-The backend starts that connection during tool discovery and memory
-retrieval. It checks tool scope before sending the prepared run.
-When tracing startup, measure from admission to the first
-`worker_model_call` and compare the broker's `boundary_ready` time separately.
+The backend supplies credentials and checks approvals. One run can retrieve
+a document from Context, use the v1 API to run a program in an OpenShell
+sandbox and include both results in the next model call. A text-only reply
+requires no broker exchange. To measure overhead, time preparation, the
+Switchyard stream and delivery of the final event separately. Compare with a
+direct request using the same model, history, instructions and tool schemas.
 
 The frontend authenticates users, admits jobs and stores chat state in Redis.
 Stream workers consume backend SSE, persist output and notify the browser over
@@ -370,7 +360,7 @@ Choose the API according to the work:
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
 
 OpenShell 0.1.14 runs general v1 commands and v2 experiments. The private
-broker launches Agent and command workers. The exploration controller
+broker launches command workers and optional isolated Agent workers. The exploration controller
 launches durable jobs directly through the gateway.
 For a staged upgrade, install clients that accept both `bubblewrap` and
 `openshell` on v1 discovery before changing the executor. Preserve the v1
@@ -379,14 +369,16 @@ broker with the exploration stack before the v1 adapter. Deploy the matching
 Agent worker digest there before enabling `agentWorker.enabled` on the backend.
 See [worker rollout and rollback](../submodules/daedalus-sandbox/docs/exploration-operations.md#worker-rollout-and-rollback).
 
-The isolated Agent loop asks the trusted backend to stream model calls or
-execute scoped tools. The backend still selects Switchyard, authenticates
-each tool request and owns publication. A generated command gets its own
+With `agentWorker.enabled: true`, the backend opens the broker connection
+during preparation. It checks tool scope before passing the task to an offline
+worker. The worker parses model replies and proposes calls. The backend
+selects Switchyard, authenticates each tool request and owns publication.
+In either mode, a generated command gets its own
 workload. Only a standalone `render-html` request selects an offline WebKit
 Pod. The private broker authenticates that Pod over mutual TLS and waits for
 its UID to disappear before allowing the workspace update. Correlate previews
 by request ID and Pod UID. Live Firefox sessions stay on the signed browser
-service. Match the worker request ID in the backend's Phoenix span to the
+service. For isolated loops, match the worker request ID in the backend's Phoenix span to the
 broker's sandbox ID and deletion result. If the supervisor trace relay is
 enabled, use the same ID to find its worker span. Keep command request IDs
 distinct from exploration run IDs and per-call Switchyard IDs.

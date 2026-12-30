@@ -2122,6 +2122,24 @@ validation results and the delivered bytes. For startup changes, compare
 admission to the first model request and to completed delivery. Moving
 worker launch earlier changes which work overlaps that interval.
 
+## L090. Separate per-turn isolation from discovery and inference
+
+**Verified** during the 2026-12-30 02:45–03:15 UTC trials with Agent
+`98e543889616`, site values `04903a33901d`, Switchyard `bfd85c982` and
+Sandbox `bf0b92579`. In a synthetic text-only run with the isolated loop,
+the first model call waited for the broker. The final event waited for
+deletion. The local loop removed both waits. Generated code still had its
+own confirmed command teardown. Changing where model replies are processed
+changes the isolation boundary. Confirm the intended mode before tuning it.
+
+For a new user, compare preparation with and without a ready tool catalogue.
+In Agent `f60a25fa965a`, the `mcp_tests::readiness_` cases cover borrowing
+only the initial definitions of a deferred, shared-key service. Test the
+first actual tool call as well. A caller still opens a separate session and
+validates the current schema. Recheck the result if authentication, discovery,
+readiness or worker lifetime changes. Provider queueing and prefix reuse can
+change completion time independently of either optimization.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

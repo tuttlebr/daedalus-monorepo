@@ -1,7 +1,6 @@
 # Daedalus on Kubernetes
 
-On the reference cluster, each Rust Agent loop runs in OpenShell 0.1.14.
-The trusted backend authorizes tool calls and sends model requests through
+The Rust backend runs the Agent loop, authorizes tools and sends requests through
 Switchyard's Responses API. The blended profile starts automatic requests on
 local Inkling. A retry or continuation can send the conversation and tool
 results to OpenRouter. Select `daedalus/low` to keep model generation local.
@@ -27,11 +26,10 @@ flowchart TD
     router -->|high and explicit max| hosted["OpenRouter"]
     router -->|low| model["Dynamo frontend and vLLM · daedalus-dynamo"]
     agent --> info["Context retrieval, Hindsight memory and MCP services"]
-    agent <-->|model turns and authorized tool calls| broker["Private worker broker · daedalus-exploration"]
     agent -->|workspace files and commands| sandbox["v1 API · llm-sandbox"]
-    sandbox -->|isolated execution| broker
+    sandbox -->|isolated execution| broker["Private worker broker · daedalus-exploration"]
     broker -->|fixed render-html| preview["Single-use offline WebKit Pod"]
-    broker -->|separate Agent and command workloads| shell["OpenShell 0.1.14 gateway"]
+    broker -->|commands| shell["OpenShell 0.1.14 gateway"]
     python -->|render or collect staged HTML, stage downloads| sandbox
     python -->|signed browser actions| browser["Firefox browser worker · llm-sandbox"]
     browser -->|HTTP and HTTPS via local proxy| public["Public websites and identity providers"]
@@ -152,21 +150,21 @@ controller restores the accepted snapshot into a fresh sandbox. It groups
 small files into bounded archives and transfers large files in ordered chunks.
 [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 
-The [0.1.14 integration](service-integration.md#connect-execution-and-artifacts)
-uses a cluster-only broker at `exploration-workers` on TCP 8443. Each model
-run has its own Rust worker inside OpenShell. The backend opens the broker
-connection while it discovers tools and retrieves memory. It checks tool
-scope before sending the worker its first task frame. The backend holds
-provider and service credentials, enforces approvals, and executes authorized
-tool requests.
-A generated command gets its own sandbox. Only a standalone `render-html`
+The backend runs with `agentWorker.enabled: false`. The process that holds
+provider and service credentials also decodes model replies, checks tool
+scope and enforces approvals. A text reply can complete without an OpenShell
+worker. The optional [isolated model loop](service-integration.md#connect-execution-and-artifacts)
+requires a matching worker image and a private broker credential.
+
+The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
+A generated command gets its own OpenShell sandbox. Only a standalone `render-html`
 request goes to a single-use WebKit Pod with no egress. The broker verifies
 teardown before a result can replace the previous workspace snapshot. Live
 Firefox sessions keep their own Service and authorization.
 
 The `daedalus.ai/exploration-qualified=openshell-0.1.14` selector admits
 `daedalus-01`, `daedalus-02` and `daedalus-04`. Kubernetes can schedule new
-Agent workers, commands, durable jobs and WebKit previews on any of the three
+commands, durable jobs and WebKit previews on any of the three
 nodes. The broker and gateway each have one replica. A node failure can
 interrupt a running sandbox or lose a v1 pod's local workspace.
 
@@ -358,7 +356,7 @@ URL refresh workers reach CoreDNS, NV-Ingest and the embedding service through C
 For intermittent timeouts, compare the caller node's Cilium load-balancer map with the ready EndpointSlice addresses. Use Hubble to trace the selected destination and check which [DNS visibility policy](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/templates/cilium-dns-visibility.yaml) selects the workload.
 
 The OpenShell gateway exposes internal metrics through the `exploration-runtime`
-ServiceMonitor. Match the backend worker request ID to the broker's launch
+ServiceMonitor. Match the v1 command request ID to the broker's launch
 and completion events to verify sandbox identity and teardown. For WebKit,
 use the preview Pod UID. The production worker trace relay is disabled.
 

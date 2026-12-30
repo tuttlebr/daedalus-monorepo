@@ -2,7 +2,7 @@
 
 Daedalus is a self-hosted AI assistant. Start with the Agent for local
 text chat. Add Switchyard for model routing, Dynamo to serve a local model,
-Sandbox to isolate the Agent loop and execute code, Context to search
+Sandbox to execute code and optionally isolate the Agent loop, Context to search
 documents, or Hindsight to retain user memory. Each submodule has its own
 release and tests.
 
@@ -23,7 +23,7 @@ For the exact version in a checkout, read the same path under
 
 | Application | Ownership | Documentation |
 | --- | --- | --- |
-| Agent | Chat queue, trusted backend, Rust Agent worker, tool authorization and artifact publication | [Architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md), [operations](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md) |
+| Agent | Chat queue, trusted backend, Rust model loop, tool authorization and artifact publication | [Architecture](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md), [operations](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/operations.md) |
 | Switchyard | Model routing, classification, provider translation and streaming | [README](https://github.com/tuttlebr/daedalus-switchyard/blob/main/README.md) |
 | Sandbox | OpenShell worker broker, v1 commands and checks, durable v2 experiments, offline WebKit previews and live Firefox | [Architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md), [operations](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-operations.md) |
 | Context | Curated ingestion, retrieval, embedding/reranking and infrastructure MCP services | [README](https://github.com/tuttlebr/daedalus-context/blob/main/README.md) |
@@ -32,24 +32,22 @@ For the exact version in a checkout, read the same path under
 
 ## How a request runs on Kubernetes
 
-The reference deployment runs each model-directed Rust Agent loop in a
-fresh **OpenShell 0.1.14** sandbox. The worker proposes model and tool calls.
-The trusted backend holds credentials, checks user permissions and approvals,
-and makes the authorized requests. When a tool returns, the worker uses its
-result to decide the next step.
+The Rust backend runs the model loop, holds credentials and checks permissions
+and approvals. It sends the conversation and available tools to Switchyard.
+When the model asks for a tool, the backend validates the request, calls the
+service and includes the result in the next turn. A text reply can finish
+without starting a sandbox.
 
 ```mermaid
 flowchart TD
     User --> Chat[Chat and stream worker]
     Chat --> Agent[Trusted Agent backend]
-    Agent <-->|run and tool requests| Broker[Private worker broker]
-    Broker <--> Loop[OpenShell Agent worker]
     Agent -->|model requests and continuations| Switchyard
     Switchyard -->|hosted target| Provider[Hosted provider]
     Switchyard -->|local serving target| Dynamo
     Switchyard -.->|classifier profiles only| Classifier[Decision service]
     Agent --> V1[v1 command API]
-    V1 --> Broker
+    V1 --> Broker[Private worker broker]
     Broker -->|generated code| Command[OpenShell command sandbox]
     Broker -->|standalone render-html| Preview[Single-use offline WebKit pod]
     Agent -->|signed grant| V2[v2 exploration API]
@@ -60,15 +58,15 @@ flowchart TD
     Context --> Storage[Milvus and document sources]
 ```
 
-Generated code runs separately from the Agent worker. Only the fixed
+Generated code runs in separate OpenShell 0.1.14 sandboxes. Only the fixed
 `render-html` command uses a one-use WebKit pod with no network egress. Live
 websites open in Firefox through a separate service with its own session
 and network policy. The [cluster map](docs/cluster-architecture.md) shows
 the qualified nodes, gateway, storage and monitoring paths.
 
-To trace a run, match the backend's worker request ID in Phoenix to the
-broker's launch and deletion records. A generated command has its own
-request ID and sandbox ID. Prometheus scrapes the gateway's internal metrics.
+To trace a run, start with the backend span in Phoenix. For a generated
+command, match the v1 request ID to the broker's sandbox ID, launch and
+deletion records. Prometheus scrapes the gateway's internal metrics.
 See [execution and artifact delivery](docs/service-integration.md#connect-execution-and-artifacts)
 for the identifiers and retry rules.
 
@@ -159,8 +157,8 @@ For the isolated Agent, build the backend and the
 from the same Agent revision. Follow the [worker rollout order](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-operations.md#worker-rollout-and-rollback).
 Qualify each node, pass the worker digest to the Sandbox deployment as
 `OPENSHELL_AGENT_IMAGE`, and verify the broker and both APIs before enabling
-`agentWorker.enabled`. The reference site enables it. The base Agent chart
-and local chat setup run the loop in the backend by default.
+`agentWorker.enabled`. The base chart, reference site and local chat setup
+run the loop in the backend by default.
 
 From Agent, Switchyard, Sandbox or Context, `make deploy` builds and publishes
 the selected repository-owned images, then upgrades the existing Kubernetes

@@ -10,6 +10,9 @@ to find the code that ran. Compare the request, a tool-backed continuation
 and the final result. A direct model forward bypasses the Agent loop.
 
 Check `agentWorker.enabled` and the backend's `DAEDALUS_AGENT_BOUNDARY`.
+With a local loop, a text reply completes without a worker exchange. Trace
+preparation and model calls in the backend. For generated code, correlate
+the separate v1 execution with its broker launch and confirmed deletion.
 For OpenShell, trace `builder/runtime/src/worker.rs`, `worker/host.rs` and
 `worker/model.rs` alongside the [Sandbox contract](sandbox-contract.md).
 The host applies identity, permissions and credentials. A nested command

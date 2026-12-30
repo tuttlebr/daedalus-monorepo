@@ -10,9 +10,10 @@ and any other service it calls.
 For an OpenShell upgrade, exercise the rendered admission Deployment and
 ConfigMap together. Verify the namespace field reference, then check actual
 workload placement on each candidate before expanding the release selector.
-Match the backend trace's worker request ID to a broker start and confirmed
-deletion. A tool that runs code should have a distinct command request and
-sandbox ID. Check the active Prometheus target and a returned metric sample.
+For an isolated model loop, match the backend trace's worker request ID to
+a broker start and confirmed deletion. In either mode a code tool should
+have a distinct command request and sandbox ID. Check the active Prometheus
+target and a returned metric sample.
 
 | Boundary | Agent source | Sandbox source | Compatibility check |
 | --- | --- | --- | --- |
