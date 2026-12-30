@@ -50,6 +50,10 @@ The backend supplies credentials and checks approvals. A single Agent worker
 can request a document from Context, use the v1 API to run a program in a
 separate OpenShell sandbox and include both results in the next model call.
 The broker handles the private worker connection and confirms teardown.
+The backend starts that connection during tool discovery and memory
+retrieval. It checks tool scope before sending the prepared run.
+When tracing startup, measure from admission to the first
+`worker_model_call` and compare the broker's `boundary_ready` time separately.
 
 The frontend authenticates users, admits jobs and stores chat state in Redis.
 Stream workers consume backend SSE, persist output and notify the browser over
@@ -403,11 +407,19 @@ code and timeout before uploading a complete file. Verify zero publisher
 requests after either failure and a single upload for a successful
 `publish_file` call.
 
-V2 runs offline Python/data experiments in fresh OpenShell runtimes. Session
-generations and mutation idempotency keys protect file updates. Recovery restores
-accepted files, not process memory; ambiguous started runs become lost after
-cleanup rather than being replayed. There is no automatic fallback between v1
-and v2. See [Sandbox architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md).
+The Agent's Python briefing renderer stages its resources with the v1
+render command and collects HTML with the subsequent validation command.
+Both calls use the same trusted workspace. Check the validation report
+and exact file path before delivery.
+
+V2 runs offline Python/data experiments in fresh OpenShell runtimes.
+During restore, [`Runtime.stage`](../submodules/daedalus-sandbox/exploration/runtime.py)
+groups small files into bounded archives. Session generations and mutation
+idempotency keys protect file updates. Recovery restores accepted files.
+Process memory is lost. If a run started and its outcome is uncertain,
+cleanup marks it lost without replay.
+There is no automatic fallback between v1 and v2.
+See [Sandbox architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md).
 
 For either API, the Agent checks the returned bytes and calls the frontend's
 authenticated artifact publisher. The publisher stores the file and returns a

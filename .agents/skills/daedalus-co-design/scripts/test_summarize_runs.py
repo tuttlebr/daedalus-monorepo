@@ -58,6 +58,25 @@ class RunSummaryTest(unittest.TestCase):
         report = summarize_runs.summarize(self.root)
         self.assertEqual(report["gateway_2xx_targets"], {"high": 1})
 
+    def test_worker_calls_join_by_attempt_and_share_ambiguity_checks_with_local_calls(self):
+        self.log("backend", [
+            event("run_started"),
+            event("worker_model_call", correlation_id=ATTEMPT, model_call=1),
+            event("worker_model_call", correlation_id=OTHER, model_call=2),
+            event("run_finished", outcome="completed"),
+            event("run_started", run="local"),
+            event("model_call_started", run="local", correlation_id=OTHER),
+            event("run_finished", run="local", outcome="failed"),
+        ])
+        self.log("switchyard", [
+            f'status=200 selected_model=low correlation_id="{ATTEMPT}"',
+            f'status=200 selected_model=high correlation_id="{OTHER}"',
+        ])
+        report = summarize_runs.summarize(self.root)
+        self.assertEqual(report["gateway_attempts"], {"http_200": 1, "ambiguous": 2})
+        self.assertEqual(report["gateway_2xx_targets"], {"low": 1})
+        self.assertEqual(report["events_in_paired_runs"]["worker_model_call"], 2)
+
     def test_gateway_200_does_not_mask_failed_agent_or_disclose_content(self):
         self.log(
             "backend",

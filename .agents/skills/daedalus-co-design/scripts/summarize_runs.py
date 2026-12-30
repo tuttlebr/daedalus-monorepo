@@ -28,8 +28,9 @@ FAILURES = (
     "transport",
     "upstream_transport",
 )
+MODEL_ATTEMPTS = ("model_call_started", "worker_model_call")
 SIGNALS = (
-    "model_call_started",
+    *MODEL_ATTEMPTS,
     "autonomy_verification_needed",
     "autonomy_summary_recovered",
     "autonomy_report_revised",
@@ -171,7 +172,7 @@ def summarize(directory):
         if not isinstance(run_id, str) or not run_id:
             coverage["unscoped_events"] += 1
             continue
-        if fields["event"] == "model_call_started":
+        if event in MODEL_ATTEMPTS:
             attempt = fields.get("correlation_id")
             if isinstance(attempt, str):
                 attempts[attempt] += 1
@@ -217,7 +218,7 @@ def summarize(directory):
                 status = f.get("http_status")
                 if type(status) is int and 100 <= status <= 599:
                     failures[f"http_{status}"] += 1
-            if event == "model_call_started":
+            if event in MODEL_ATTEMPTS:
                 status, served = gateway_result(f.get("correlation_id"), gateway, attempts)
                 joins[status] += 1
                 if served:

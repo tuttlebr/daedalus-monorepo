@@ -158,7 +158,8 @@ Inspect only the fields needed to test an explanation.
   preparation, time to first model event, time to useful output, total latency,
   rounds, reported usage and the final delivery. Separate cancellations and
   disconnects. An approval wait or recovered tool error can end in success.
-- Follow each `model_call_started.correlation_id` to Switchyard. The summary
+- Follow the `correlation_id` on each `model_call_started` (local loop) or
+  `worker_model_call` (OpenShell host) to Switchyard. The summary
   counts only unique matches to a gateway status. A retry gets a new Agent
   attempt ID. Several attempts can belong to one failed run, including HTTP
   200 responses. Inspect `run_failed` phase and error kind, model decode and
@@ -182,7 +183,7 @@ coverage. A quiet window cannot establish that a defect is fixed.
 ### Trace a chat with no first model event
 
 Inspect partial runs as well as paired failures. Join the worker job to
-`run_started` and the first `model_call_started` to Switchyard by
+`run_started` and the first `model_call_started` or `worker_model_call` to Switchyard by
 `correlation_id`. Check the selected target, any classifier event, HTTP status,
 `model_first_event`, retries and tool starts. A cancellation recorded as
 HTTP 499 at the run deadline can follow a long upstream wait. Compare a
@@ -204,7 +205,10 @@ timestamp and strip any ANSI color escapes from the JSON severity field before
 decoding. Check that known events decode before interpreting an empty result.
 
 Check `is_error` on the last tool receipt (`tool_call_finished`), if any.
-Within the same run, pair the last `model_call_finished` with its
+The OpenShell host records the outbound attempt in `worker_model_call`.
+Use the host's tool receipts and run outcome for that path. The offline
+worker's internal decoder events do not appear in the host log.
+For a local loop, pair the last `model_call_finished` with its
 `model_call_started` by `model_call`. The start event gives the offered
 `tool_count`. Compare the finish event's requested `tool_calls` and the
 `run_finished` outcome with the answer the user received. Follow the start

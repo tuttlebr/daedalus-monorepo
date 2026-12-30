@@ -118,6 +118,11 @@ sandboxes. It keeps accepted workspace snapshots on the serving API pod.
 Set the destination with `LLM_SANDBOX_BASE_URL` or override `base_url` on the
 workflow tool.
 
+The Agent's Python briefing renderer sends its resources with the render
+command. A separate validation command collects the HTML from the same v1
+workspace. The Agent checks both reports and the collected file before
+returning the briefing.
+
 For visual review, the Agent stages the site in that workspace. Its Python
 visual media tool calls the standalone `render-html` command. The broker sends
 the files to a single-use WebKit pod with no egress. The tool sends the
@@ -140,12 +145,20 @@ For supported forms, Chat encrypts the credentials with a fresh key from the wor
 
 The worker blocks agent access while the owner controls the tab or a login needs another step. Private commands and masked page images travel encrypted through the same API. The owner can reconnect, discard the tab or return control on the original site. After private typing, a change of site, a detected password or code field, or a private sign-in, the worker opens a clean tab with matching cookies. It drops the previous document and its local and session storage. Chat sends a fixed follow-up message through the queue so the agent can check access and resume the task.
 
-For durable work, the Agent sends a signed grant to the exploration API. The exploration stack uses an admission service, an Agent Sandbox controller, the OpenShell runtime and PostgreSQL for job metadata. [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
+For durable work, the Agent sends a signed grant to the exploration API.
+The exploration stack uses an admission service, an Agent Sandbox controller,
+the OpenShell runtime and PostgreSQL for job metadata. Before execution the
+controller restores the accepted snapshot into a fresh sandbox. It groups
+small files into bounded archives and transfers large files in ordered chunks.
+[Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 
 The [0.1.14 integration](service-integration.md#connect-execution-and-artifacts)
 uses a cluster-only broker at `exploration-workers` on TCP 8443. Each model
-run has its own Rust worker inside OpenShell. The backend holds provider and
-service credentials, enforces approvals, and executes authorized tool requests.
+run has its own Rust worker inside OpenShell. The backend opens the broker
+connection while it discovers tools and retrieves memory. It checks tool
+scope before sending the worker its first task frame. The backend holds
+provider and service credentials, enforces approvals, and executes authorized
+tool requests.
 A generated command gets its own sandbox. Only a standalone `render-html`
 request goes to a single-use WebKit Pod with no egress. The broker verifies
 teardown before a result can replace the previous workspace snapshot. Live

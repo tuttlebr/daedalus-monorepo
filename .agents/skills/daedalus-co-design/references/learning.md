@@ -2107,6 +2107,21 @@ before building or importing images. Reassess whenever the builder, mount
 layout, cache policy, eviction thresholds or image stages change. A dedicated
 builder still leaves image pulls and unpacking on the destination workers.
 
+## L089. Measure model attempts and Sandbox launches separately
+
+**Verified** in the OpenShell host logs and local paired replays on
+2026-12-30 (Agent base `d48c2acde0e8`, Sandbox base `9ed3998583bb`).
+The host logs `worker_model_call` where the local loop logs
+`model_call_started`. Join either event to Switchyard by its own correlation
+ID. The [summary tests](../scripts/test_summarize_runs.py) cover ambiguous
+IDs across both paths. A gateway status alone gives no completion time.
+
+One briefing tool receipt can cover several v1 commands, each with its
+own isolated runtime. Count the actual execute requests and check both
+validation results and the delivered bytes. For startup changes, compare
+admission to the first model request and to completed delivery. Moving
+worker launch earlier changes which work overlaps that interval.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
