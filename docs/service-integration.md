@@ -291,6 +291,15 @@ When both lack evidence that the underlying facts contain, check the
 [summary definition](../submodules/daedalus-hindsight/tools/hindsight-mental-models/daedalus-agent-profile.json).
 Repeat the full refresh and check adjacent topics before accepting a change.
 
+For a missed preference, compare the [first six API and Agent facts](../submodules/daedalus-hindsight/docs/constellation-automation.md#facts-only-paraphrase-check)
+on the same paraphrases. The [REST adapter](../submodules/daedalus-hindsight/docker/recall_intent.py)
+can add a topic cue to an unfiltered request that prefers observations and
+accepts all three fact types. The original question stays in the same search.
+Review the actual returned text, especially a correction near the end of an
+observation. In the Agent, the complete payload shares a 6,000-character
+limit. When an explicit search asks for briefing health preferences,
+the memory tool keeps the requested result count and skips unrelated topics.
+
 The Agent also starts parallel recall for targeted questions about
 corrections and current preferences. It carries event dates and
 retires cached session briefs after explicit changes. The

@@ -266,6 +266,8 @@ class CaptureTest(unittest.TestCase):
             (hindsight / ".env").write_text("PRIVATE=must-not-persist\n")
             for filename in ["docker/apply_recall_limit.py", "docker/daedalus_recall.py",
                              "docker/apply_context_patch.py", "docker/daedalus_context.py", "docker/runtime_root.py",
+                             "docker/recall_intent.py", "scripts/verify_runtime_scan.py",
+                             "scripts/constellation.py", "scripts/constellation_core.py",
                              "scripts/install-preferences.sh", "scripts/preferences.sql", "scripts/constellation-runtime.py",
                              "docker/apply_json_patch.py", "docker/hindsight-build.txt",
                              "tools/hindsight-mental-models/daedalus-agent-profile.json",

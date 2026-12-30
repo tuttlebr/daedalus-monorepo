@@ -50,6 +50,8 @@ TRACKED_CONTRACTS = {
         "docker/nemotron_embeddings.py", "docker/apply_recall_limit.py", "docker/daedalus_recall.py",
         "docker/hindsight-switchyard.Dockerfile", "docker/hindsight-switchyard.Dockerfile.dockerignore",
         "docker/apply_context_patch.py", "docker/daedalus_context.py", "docker/runtime_root.py",
+        "docker/recall_intent.py", "scripts/verify_runtime_scan.py",
+        "scripts/constellation.py", "scripts/constellation_core.py",
         "scripts/install-preferences.sh", "scripts/preferences.sql", "scripts/constellation-runtime.py",
         "docker/apply_json_patch.py", "docker/hindsight-build.txt", "docker/hindsight-security.txt",
         "docker/apply_switchyard_patch.py", "patches/retain-content-attachment-boundary.patch",

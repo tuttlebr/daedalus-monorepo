@@ -55,6 +55,14 @@ that a linked replacement survives both the token budget and the Agent's
 six-fact limit. Keep an unrelated exception as a control. When a live score
 changes, check whether the underlying page also changed between reads.
 
+Run the [facts-only check](../../../../submodules/daedalus-hindsight/docs/constellation-automation.md#facts-only-paraphrase-check)
+on paraphrases before and after each rollout stage. Score raw API results and
+bounded Agent facts separately. A passing page lookup can hide a failure at
+either boundary. Include a late exception in a long synthetic observation.
+For query changes, inspect [the intent rules](../../../../submodules/daedalus-hindsight/docker/recall_intent.py)
+and test an ambiguous query as well as a scoped and historical read. Check the
+explicit memory tool for a briefing question separately from the automatic helper.
+
 Test a single current preference separately from a task and a historical
 question. Measure the complete authenticated read including the freshness
 check. An eligible read needs a unique page or an explicit setting. Exercise
@@ -64,9 +72,13 @@ Check global and scoped values, two users, same-request replay, concurrent
 updates, expiry, revocation and deletion at the next model input. A remembered
 permission cannot substitute for the application's approval check.
 
-On an API base upgrade, check the package inventory and both architectures,
-then exercise the worker, credentials, database and model adapters. The
-minimal API image provides Python for diagnostics. Run package-manager
+On an API base upgrade, [verify both platform scans](../../../../submodules/daedalus-hindsight/docs/local-text-routing.md#postgresql-runtime)
+against their distribution, architecture and installed libraries. A clean
+scan of a misidentified OS gives no assurance about its runtime. Exercise
+the worker, credentials, database and model adapters. Match the running
+image's configuration digest against the platform selected by the pod's
+node. A new API pod can land on a different architecture during a rollout.
+The minimal API image provides Python for diagnostics. Run package-manager
 checks during assembly. Verify new installations and rollback against
 the [database migration](../../../../submodules/daedalus-hindsight/scripts/preferences.sql).
 

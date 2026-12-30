@@ -320,6 +320,14 @@ remain separate. [Preference contract](../submodules/daedalus-hindsight/docs/dae
 
 The Agent reads up to two knowledge pages per chat request. Automatic fact recall asks Hindsight to rerank at most 64 candidates. Explicit searches keep their configured budget. The Hindsight API splits local Nemotron jobs larger than 64 pairs into batches of 32 so chat requests can run during a long refresh. The same Context reranker serves both paths. [Reranking settings](../submodules/daedalus-hindsight/docs/local-text-routing.md#interactive-recall-and-shared-reranking)
 
+For a short preference question, the Hindsight REST adapter can add one
+topic cue to the original text before hybrid retrieval. It limits this
+behavior to unfiltered reads across all three fact types that prefer
+observations. The Agent keeps up to six facts and sizes their text against
+the shared 6,000-character context limit. This preserves space for
+corrections at the end of longer observations.
+[Preference recall](../submodules/daedalus-hindsight/docs/local-text-routing.md#facts-only-preference-recall)
+
 Hindsight reuses exact Nemotron query vectors and pair scores for up to a day
 within one API process. The keys distinguish tenant, bank, endpoint, model
 and input. Recall still reads the current bank. When a selected observation
@@ -329,7 +337,9 @@ or corrections. Explicit changes retire older session summaries for that user.
 [Recall behavior](../submodules/daedalus-hindsight/docs/local-text-routing.md#reusing-nemotron-computations)
 
 The API and its integrated worker run in a minimal Python image against
-the existing PostgreSQL service. Use Python for in-container diagnostics.
+the existing PostgreSQL service. The [runtime stage](../submodules/daedalus-hindsight/docs/local-text-routing.md#postgresql-runtime)
+supplies Ubuntu 26.04 libraries and package records on amd64 and arm64.
+Use Python for in-container diagnostics.
 The deployed Hindsight image uses Pydantic Core for graph responses and the
 text embedding interface. Python's JSON encoder applies the existing redaction
 rule to audit rows. The [image build](../submodules/daedalus-hindsight/docs/local-text-routing.md#json-handling-in-the-api-image)
