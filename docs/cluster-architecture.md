@@ -308,11 +308,32 @@ For [place lookups](service-integration.md#place-lookups), the Agent calls
 the geocoding MCP server over the cluster network. The server queries Photon
 in the same namespace and returns OpenStreetMap features to the Agent.
 
-Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. [Retriever chart](https://github.com/tuttlebr/daedalus-context/blob/main/nemotron-retriever/chart/values.yaml)
+Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. Its adapter keeps up to eight classification requests in flight across callers while vLLM schedules up to four sequences. [Deployed retriever settings](../submodules/daedalus-context/nemotron-retriever/chart/values-daedalus.yaml)
 
 Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](https://github.com/tuttlebr/daedalus-context/blob/main/README.md)
 
+For a single supported preference, the Agent can use one authenticated
+Hindsight request. The API reads scoped versions from PostgreSQL and resolves
+the page against that user's current titles and refresh watermark. A missing
+or stale page returns the request to normal retrieval. Application approvals
+remain separate. [Preference contract](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md#current-preferences-and-summary-reads)
+
 The Agent reads up to two knowledge pages per chat request. Automatic fact recall asks Hindsight to rerank at most 64 candidates. Explicit searches keep their configured budget. The Hindsight API splits local Nemotron jobs larger than 64 pairs into batches of 32 so chat requests can run during a long refresh. The same Context reranker serves both paths. [Reranking settings](../submodules/daedalus-hindsight/docs/local-text-routing.md#interactive-recall-and-shared-reranking)
+
+Hindsight reuses exact Nemotron query vectors and pair scores for up to a day
+within one API process. The keys distinguish tenant, bank, endpoint, model
+and input. Recall still reads the current bank. When a selected observation
+covers an older fact, it can inherit that fact's rank before the token limit
+applies. The Agent can read facts alongside pages for questions about history
+or corrections. Explicit changes retire older session summaries for that user.
+[Recall behavior](../submodules/daedalus-hindsight/docs/local-text-routing.md#reusing-nemotron-computations)
+
+The API and its integrated worker run in a minimal Python image against
+the existing PostgreSQL service. Use Python for in-container diagnostics.
+The deployed Hindsight image uses Pydantic Core for graph responses and the
+text embedding interface. Python's JSON encoder applies the existing redaction
+rule to audit rows. The [image build](../submodules/daedalus-hindsight/docs/local-text-routing.md#json-handling-in-the-api-image)
+owns these adaptations and the installed package dependencies.
 
 Hindsight sends text retention, consolidation and mental-model refresh to
 `daedalus/low`. Interactive reflect inherits the main `daedalus` setting.

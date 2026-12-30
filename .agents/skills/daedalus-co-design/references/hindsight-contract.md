@@ -47,6 +47,37 @@ Keep the request-specific limit out of explicit searches. Check
 [the page rules](../../../../submodules/daedalus-agent/builder/nat_helpers/src/nat_helpers/hindsight_page_rules.json)
 against both the Rust and Python consumers.
 
+Time first and repeated calls separately. On a repeat, edit a synthetic
+fact, invalidate it and delete its source. Check that each read follows the
+current bank even when model computations are reused. For a correction,
+compare raw recall with observation preference enabled and disabled. Verify
+that a linked replacement survives both the token budget and the Agent's
+six-fact limit. Keep an unrelated exception as a control. When a live score
+changes, check whether the underlying page also changed between reads.
+
+Test a single current preference separately from a task and a historical
+question. Measure the complete authenticated read including the freshness
+check. An eligible read needs a unique page or an explicit setting. Exercise
+ambiguous titles, a missing projection endpoint and a stale page. For a
+structured write, use a [disposable bank](../../../../submodules/daedalus-hindsight/tools/recall-lab/README.md).
+Check global and scoped values, two users, same-request replay, concurrent
+updates, expiry, revocation and deletion at the next model input. A remembered
+permission cannot substitute for the application's approval check.
+
+On an API base upgrade, check the package inventory and both architectures,
+then exercise the worker, credentials, database and model adapters. The
+minimal API image provides Python for diagnostics. Run package-manager
+checks during assembly. Verify new installations and rollback against
+the [database migration](../../../../submodules/daedalus-hindsight/scripts/preferences.sql).
+
+When a summary drops evidence still present in the source, check the
+definition and the delivered excerpt separately. After a definition change,
+repeat a full rebuild of the affected page and rerun the unchanged suite.
+Reading the same generated text twice can hide omissions on the next refresh.
+To scope overdue maintenance, preview `scripts/refresh.py --overdue-only --dry-run`
+in the Hindsight checkout. The list computes staleness across a bank. A
+single-page metadata read can return a null flag even for an overdue page.
+
 Use the Agent's [memory API fixture](../../../../submodules/daedalus-agent/builder/migration/memory_api_check.py)
 and Hindsight's [routing tests](../../../../submodules/daedalus-hindsight/tests/local_text_routing_contracts.py)
 for isolated checks. In a disposable store, retain a distinctive fact, wait

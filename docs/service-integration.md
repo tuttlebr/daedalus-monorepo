@@ -287,6 +287,32 @@ sends `rerank_limit=64` for automatic low-budget recall. Hindsight applies the
 lower ceiling and batches long local reranking requests. Check the evidence
 returned inside the chat deadline as well as the
 [full page bodies](../submodules/daedalus-hindsight/docs/constellation-automation.md).
+When both lack evidence that the underlying facts contain, check the
+[summary definition](../submodules/daedalus-hindsight/tools/hindsight-mental-models/daedalus-agent-profile.json).
+Repeat the full refresh and check adjacent topics before accepting a change.
+
+The Agent also starts parallel recall for targeted questions about
+corrections and current preferences. It carries event dates and
+retires cached session briefs after explicit changes. The
+[Hindsight API image](../submodules/daedalus-hindsight/docs/local-text-routing.md#reusing-nemotron-computations)
+can reuse numeric model outputs while reading current records on every
+request. An observation linked to a fact it replaces can take that fact's
+position before the token limit applies. To check a change, repeat the
+question after correcting a fact and inspect the next model request.
+
+For a direct preference read the Agent derives the bank from the authenticated
+identity. It never accepts a bank ID from the prompt. The API checks for
+the active version of an explicit instruction and for a unique fresh page
+in that bank. A missing or ambiguous mapping, failed refresh or unavailable
+endpoint falls back to search. For a mixed task the Agent reads its ranked evidence and
+scoped preferences in parallel under the same deadline. Use the [preference contract](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md#current-preferences-and-summary-reads)
+to trace a correction, withdrawal or expired exception.
+
+The Hindsight deployment installs [the version table and trigger](../submodules/daedalus-hindsight/scripts/preferences.sql)
+before the Agent starts using the feature. A structured explicit write
+supersedes the same identity, scope and key in one database transaction.
+Versions refer back to the retained document. Recheck older summaries
+when a current fact changes and keep authorization in the application.
 
 Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.

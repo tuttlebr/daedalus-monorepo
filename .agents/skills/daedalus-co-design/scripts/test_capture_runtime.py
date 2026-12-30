@@ -247,7 +247,14 @@ class CaptureTest(unittest.TestCase):
             dynamo = root / "submodules/daedalus-dynamo"
             chart = hindsight / "charts/daedalus-hindsight/values.yaml"
             layer = dynamo / "values/_shared/engine.yaml"
-            for repo, source in [(hindsight, chart), (dynamo, layer)]:
+            agent = root / "submodules/daedalus-agent"
+            context = root / "submodules/daedalus-context"
+            inputs = [
+                (hindsight, chart), (dynamo, layer),
+                (agent, agent / "builder/runtime/resources/memory-policy.json"),
+                (context, context / "nemotron-retriever/chart/values-daedalus.yaml"),
+            ]
+            for repo, source in inputs:
                 source.parent.mkdir(parents=True)
                 source.write_bytes(b"revision: one\n")
                 subprocess.run(["git", "init", "-q", repo], check=True)
@@ -257,6 +264,19 @@ class CaptureTest(unittest.TestCase):
                                 "-c", "commit.gpgSign=false", "commit", "-qm", "fixture"], check=True)
             (dynamo / "values/site-local.yaml").write_text("PRIVATE: must-not-persist\n")
             (hindsight / ".env").write_text("PRIVATE=must-not-persist\n")
+            for filename in ["docker/apply_recall_limit.py", "docker/daedalus_recall.py",
+                             "docker/apply_context_patch.py", "docker/daedalus_context.py", "docker/runtime_root.py",
+                             "scripts/install-preferences.sh", "scripts/preferences.sql", "scripts/constellation-runtime.py",
+                             "docker/apply_json_patch.py", "docker/hindsight-build.txt",
+                             "tools/hindsight-mental-models/daedalus-agent-profile.json",
+                             "scripts/refresh-runtime.py", "config/constellation-eval.json"]:
+                patch_source = hindsight / filename
+                patch_source.parent.mkdir(parents=True, exist_ok=True)
+                patch_source.write_bytes(b"synthetic fixture\n")
+                subprocess.run(["git", "-C", hindsight, "add", patch_source], check=True)
+                inputs.append((hindsight, patch_source))
+            (hindsight / "docker/local.py").write_text("PRIVATE=must-not-persist\n")
+            (hindsight / "config/local.json").write_text("PRIVATE=must-not-persist\n")
             layer.write_bytes(b"revision: two\n")
             code, directory, manifest, calls = self.run_capture(
                 root, [pod("mx-fixture-worker"), pod("unrelated")],
@@ -266,7 +286,7 @@ class CaptureTest(unittest.TestCase):
             self.assertEqual(manifest["namespace"], "daedalus-dynamo")
             logged_pods = [cmd[cmd.index("logs") + 1] for cmd in calls if "logs" in cmd]
             self.assertEqual(logged_pods, ["mx-fixture-worker"] * 2)
-            for repo, source in [(hindsight, chart), (dynamo, layer)]:
+            for repo, source in inputs:
                 state = manifest["source"][str(repo.relative_to(root))]
                 head = subprocess.check_output(["git", "-C", repo, "rev-parse", "HEAD"], text=True)
                 self.assertEqual(state["head"], head.strip())
@@ -274,8 +294,8 @@ class CaptureTest(unittest.TestCase):
                                  hashlib.sha256(source.read_bytes()).hexdigest())
             dynamo_state = manifest["source"][str(dynamo.relative_to(root))]
             self.assertIn("values/_shared/engine.yaml", dynamo_state["status"])
-            self.assertEqual(set(manifest["source_sha256"]), {str(chart.relative_to(root)),
-                                                             str(layer.relative_to(root))})
+            self.assertEqual(set(manifest["source_sha256"]),
+                             {str(source.relative_to(root)) for _, source in inputs})
             self.assertNotIn("must-not-persist", (directory / "manifest.json").read_text())
             empty = dynamo / "uninitialized"
             empty.mkdir()

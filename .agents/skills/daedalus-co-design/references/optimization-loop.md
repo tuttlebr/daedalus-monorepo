@@ -208,12 +208,15 @@ release/component selection, baseline backup and rollback path. Preserve existin
 site overrides and immutable image references; resolve source/runtime drift
 before rollout. For shared contracts, document rollout order and mixed versions.
 
-For Switchyard, check the Service class before an upgrade or rollback.
-The [deployment script](../../../../submodules/daedalus-switchyard/scripts/deploy.sh)
-checks rollout status, ready EndpointSlices and HTTP for the NodePort-only
-class. That class never receives an ingress address. Helm's `--wait` and
-the wait implied by `--atomic` would time out on a healthy deployment.
-Keep the normal Helm wait for other Service classes.
+Check every Service in the release before an upgrade or rollback. A
+`LoadBalancer` with class `daedalus.ai/nodeport-only` never receives an
+ingress address. Helm 3's `--wait` and the wait implied by `--atomic` can
+time out even when the pods are ready. Use the checks in the owning
+[Context retriever target](../../../../submodules/daedalus-context/Makefile),
+[Hindsight deployment](../../../../submodules/daedalus-hindsight/scripts/deploy.sh)
+or [Switchyard deployment](../../../../submodules/daedalus-switchyard/scripts/deploy.sh).
+Verify rollout status, ready EndpointSlices and HTTP from a real consumer.
+Keep the normal Helm wait for ordinary NodePort and ClusterIP releases.
 
 When deployment is authorized, use the owning entrypoint and rerun the same
 quality gates against running services. Verify application/API behavior and

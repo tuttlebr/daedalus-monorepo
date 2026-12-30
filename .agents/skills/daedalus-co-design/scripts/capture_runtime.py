@@ -27,11 +27,34 @@ DEFAULT_PREFIXES = (
 # Only indexed source inputs from these owners enter the manifest. Site-local
 # overrides, credentials, generated Helm renders and model data stay out.
 TRACKED_CONTRACTS = {
+    "submodules/daedalus-agent": (
+        "backend/tool-calling-config.yaml", "builder/runtime/src/memory/page_selection.rs",
+        "builder/runtime/resources/memory-policy.json", "builder/runtime/resources/memory-tools.json",
+        "builder/runtime/src/memory.rs", "builder/runtime/src/memory_api.rs",
+        "builder/runtime/src/memory_tools.rs", "builder/runtime/src/hindsight.rs",
+        "builder/nat_helpers/src/nat_helpers/hindsight_page_rules.json",
+        "builder/nat_helpers/src/nat_helpers/hindsight_memory_context.py",
+        "builder/nat_helpers/src/nat_helpers/hindsight_client.py",
+        "builder/nat_helpers/src/nat_helpers/daedalus_memory_tools.py", "builder/memory_api.py",
+        "builder/requirements-runtime.in", "builder/pylock.runtime-linux-amd64.toml",
+        "builder/pylock.runtime-linux-arm64.toml",
+    ),
+    "submodules/daedalus-context": (
+        "nemotron-retriever/chart/values.yaml", "nemotron-retriever/chart/values-daedalus.yaml",
+        "nemotron-retriever/chart/values.schema.json", "nemotron-retriever/chart/files/nim_compat.py",
+    ),
     "submodules/daedalus-hindsight": (
         "Makefile", "charts/daedalus-hindsight/Chart.yaml", "charts/daedalus-hindsight/Chart.lock",
         "charts/daedalus-hindsight/values.yaml", "charts/daedalus-hindsight/values.schema.json",
         ":(glob)charts/daedalus-hindsight/templates/*", "docker/switchyard_completion.py",
-        "docker/nemotron_embeddings.py", "patches/retain-content-attachment-boundary.patch",
+        "docker/nemotron_embeddings.py", "docker/apply_recall_limit.py", "docker/daedalus_recall.py",
+        "docker/hindsight-switchyard.Dockerfile", "docker/hindsight-switchyard.Dockerfile.dockerignore",
+        "docker/apply_context_patch.py", "docker/daedalus_context.py", "docker/runtime_root.py",
+        "scripts/install-preferences.sh", "scripts/preferences.sql", "scripts/constellation-runtime.py",
+        "docker/apply_json_patch.py", "docker/hindsight-build.txt", "docker/hindsight-security.txt",
+        "docker/apply_switchyard_patch.py", "patches/retain-content-attachment-boundary.patch",
+        "tools/hindsight-mental-models/daedalus-agent-profile.json", "scripts/profile_runtime.py",
+        "scripts/refresh-runtime.py", "config/constellation-eval.json",
     ),
     "submodules/daedalus-dynamo": (
         "Makefile", "scripts/model_values.py", "scripts/render-inference-gateway.sh",
