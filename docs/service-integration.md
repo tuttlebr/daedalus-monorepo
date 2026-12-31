@@ -119,8 +119,21 @@ keeps the 404. Upgrade the image and routes together. To diagnose an empty
 answer, match the Agent's first model call to the gateway status by correlation
 ID and check whether the Agent received a stream event.
 
-An opening event can precede a long wait for the answer. Some Responses
-providers buffer private reasoning. After a successful tool call, check the
+An opening event can precede a long wait for the answer. On managed
+Responses streams the Agent requests `x-daedalus-progress: 1`. Switchyard
+forwards that opt-in only to clients with `dynamo_progress = true`. The
+[Inkling frontend](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md)
+reports the first generated token count and subsequent increases at most
+once per second, including during private reasoning. A frame contains
+only `{"type":"daedalus.generation","output_tokens":42}`.
+
+Each attempt starts a new count. An increase renews the model inactivity
+timer and the local interactive chat timer. The Agent keeps these frames
+out of answers and usage. A socket keepalive cannot establish generation,
+and a terminal response is still required. A wait before the first token
+can still expire. Deploy Switchyard's image and blended profile together.
+
+After a successful tool call, check the
 Agent's [inactivity limits](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency)
 and `post_tool_stream_activity` for the longest gap. Compare the same period
 with the serving worker's prefill, generation and waiting requests. Check

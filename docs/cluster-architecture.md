@@ -246,6 +246,14 @@ Switchyard reports a 524,288-token context window for this target. The inference
 Gateway sends model listings to the catalog and routes both the base model
 and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
+The CPU frontend reports the generated token count for each opted-in
+Responses stream. Switchyard enables this on the blended local client.
+The Agent can then recognize progress while Inkling buffers its reasoning.
+The [stream contract](service-integration.md) keeps these counts out of
+user messages and token accounting. After a frontend rollout, check that
+both model IDs appear on the frontend's own `/v1/models` endpoint before
+testing generation. The pod can become ready while discovery is still running.
+
 Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
 
 The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. Dynamo Operator 1.8.0 runs in `dynamo-system` and reconciles the Inkling graph in `daedalus-dynamo`. The graph retains its 1.6.0 operator origin, which preserves its existing probe and environment defaults. The [model recipe](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) selects the serving images independently.

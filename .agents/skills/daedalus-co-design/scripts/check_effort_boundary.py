@@ -238,6 +238,7 @@ def check(agent_binary, gateway_binary, routes_path):
 
     replies = {"openai_chat": chat_reply, "openai_responses": responses_reply}
     primary = config["targets"][selected("low")]
+    progress = config["llm_clients"][primary["llm_client"]].get("dynamo_progress")
     check_missing = stage["type"] == "stage_router" and config["llm_clients"][
         primary["llm_client"]
     ].get("fallback_on_not_found")
@@ -307,6 +308,26 @@ def check(agent_binary, gateway_binary, routes_path):
                     return
                 reply = chat_reply if self.path.endswith("completions") else responses_reply
                 content_type, data, opening = reply(body, state["mode"] == "malformed")
+                if state["mode"] == "generation":
+                    # Outlast both the five-second idle limit and the doubled
+                    # post-tool allowance. Restart the count after the tool.
+                    state["opted"].append(self.headers.get_all("x-daedalus-progress"))
+                    counts = range(1, 7) if tool_results(body) else range(100, 103)
+                    self.send_response(200)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Connection", "close")
+                    self.end_headers()
+                    self.close_connection = True
+                    try:
+                        self.wfile.write(opening.encode())
+                        for count in counts:
+                            time.sleep(1.8)
+                            frame = {"type": "daedalus.generation", "output_tokens": count}
+                            self.wfile.write(sse([frame]).encode())
+                        self.wfile.write(data.removeprefix(opening).encode())
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                    return
                 if state["mode"] == "malformed":
                     state["mode"] = "normal"
                 if state["mode"] == "midstream_abort":
@@ -455,6 +476,7 @@ def check(agent_binary, gateway_binary, routes_path):
                         *[(level, "normal") for level in model_profiles],
                         *([(None, "timeout")] if classifier else []),
                         (None, "silent_start"),
+                        *([("low", "generation")] if progress else []),
                         ("low", "upstream_failure"),
                         ("low", "midstream_abort"),
                         ("low", "persistent_failure"),
@@ -481,7 +503,9 @@ def check(agent_binary, gateway_binary, routes_path):
                         choice = mode.removeprefix("classify_") if mode.startswith("classify_") else "low"
                         if mode == "silent_start":
                             choice = "high"
-                        state.update(providers=[], call_ids=[], judges=0, mode=mode, choice=choice)
+                        state.update(
+                            providers=[], call_ids=[], opted=[], judges=0, mode=mode, choice=choice
+                        )
                         body = {
                             "stream": True,
                             "messages": [
@@ -515,6 +539,9 @@ def check(agent_binary, gateway_binary, routes_path):
                                 text = response.read().decode()
                         except HTTPError as error:
                             text = error.read().decode()
+                        if mode == "generation":
+                            assert state["opted"] == [["1"], ["1"]], state["opted"]
+                            assert "daedalus.generation" not in text
                         if mode == "rejected":
                             assert not state["providers"] and state["judges"] == 0, (
                                 profile,

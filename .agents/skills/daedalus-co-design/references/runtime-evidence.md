@@ -211,6 +211,15 @@ prefill and generation rates with `post_tool_stream_activity`. Worker rates
 cover the whole pool. Check concurrent traffic before attributing progress
 to one request. A stream opening alone cannot prove generation continued.
 
+For a local Responses stream, repeat a synthetic reasoning request directly
+and through the selected Switchyard alias with `x-daedalus-progress: 1`.
+Record only elapsed times, event types, increasing `output_tokens` from
+`daedalus.generation` and terminal usage. Repeat without the header and
+check that the private event disappears. Run `check_effort_boundary.py`
+with the blended profile and both built binaries to exercise a slow tool
+turn followed by a new count. Check a stalled stream concurrently. Neither
+another request's activity nor replaying a count should keep it alive.
+
 When `inactive=false`, inspect the terminal event even if the stream had
 a long gap. A valid progress message can precede an unreadable tool batch.
 Compare `model_tool_arguments_rejected`, its output limit flag, and the
