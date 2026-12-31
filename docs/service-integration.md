@@ -119,6 +119,15 @@ keeps the 404. Upgrade the image and routes together. To diagnose an empty
 answer, match the Agent's first model call to the gateway status by correlation
 ID and check whether the Agent received a stream event.
 
+An opening event can precede a long wait for the answer. Some Responses
+providers buffer private reasoning. After a successful tool call, check the
+Agent's [inactivity limits](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency)
+and `post_tool_stream_activity` for the longest gap. Compare the same period
+with the serving worker's prefill, generation and waiting requests. Check
+the completed tool results and the next model input separately. The Agent
+can omit a duplicate MCP text block from that input while keeping both
+representations in the activity event.
+
 The other shipped profiles use the [Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
 and [task policy](../submodules/daedalus-switchyard/config/routing/four-category.toml).
 Switchyard checks the Decision API's model and context, fits the classification
@@ -610,6 +619,7 @@ Use the last successful step to narrow a problem before changing configuration:
 | --- | --- |
 | Chat is queued but never reaches the backend | Frontend admission, Redis queue and stream-worker logs |
 | Routing finishes but no model event arrives | Join `model_call_started` to Switchyard by correlation ID. Check the selected provider and compare the effective `DAEDALUS_LLM_TIMEOUT` with the Agent's 30-minute run deadline. Stream keepalives can continue while the provider is silent. |
+| A stream opens after tools and times out before any text | Check `post_tool_stream_activity` and the [provider path](#connect-the-model-path). Compare input size, time in the queue and the gap between provider events. |
 | Backend is ready but model calls fail | Effective model URL, API type, alias and gateway/provider credentials |
 | Stage switches to the recovery model after successful commands | Check the served target, look for negated timeout text in tool output and check the configured hold period |
 | A Decision profile always falls back | Decision-service discovery, tokenizer and classifier deadline |

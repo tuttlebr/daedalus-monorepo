@@ -106,6 +106,14 @@ selects recent history with a budget of 50 messages and 320,000 estimated
 tokens. It keeps the latest message intact. Instructions, tool definitions
 and output also need room in the selected model's context window.
 
+In interactive chat with automatic tool choice, the Agent keeps the activity
+event intact when a successful MCP result contains the same object as plain
+text and structured data. It sends one copy to Switchyard. A Responses
+stream can open before the model finishes private reasoning. After a
+successful tool call, the backend allows up to 120 seconds between events
+until the first answer text. The first event and subsequent text still use
+the [60-second limit](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency).
+
 When a serving target declares its context window, Switchyard returns that
 capacity with the response. The Agent uses it and the model's reported input
 usage to budget later calls. The full workflow archives completed reads in the

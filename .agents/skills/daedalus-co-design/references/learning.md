@@ -2157,6 +2157,24 @@ hosted fallback. A low reasoning setting provides no locality guarantee.
 Upgrade gateway replicas before callers and retain the names until the
 last dependent worker exits.
 
+## L092. Distinguish an open stream from a silent start
+
+**Verified on 2026-12-31, 16:58–17:18 UTC** with the Inkling L40S TP2
+recipe, Switchyard `8c89d1a` and Agent `b6cb583` followed by `565da07`.
+A synthetic Inkling Responses call sent two opening events
+and then no data for over 68 seconds. The terminal usage reported private
+reasoning tokens. The direct frontend and the blended Switchyard profile
+also produced matching event sequences in a shorter capped test.
+
+With an isolated model peer delaying a known answer by the same long gap
+after successful reads, the old Agent discarded two attempts at 60 seconds.
+A bounded allowance after opening let the answer finish once. A separate
+test with no opening event still hit the ordinary limit. Preserve that
+[silent-start control](#l070-compare-model-inactivity-with-the-remaining-run-time).
+Check token budgets separately. More time cannot turn a provider's explicit
+`response.incomplete` into a completed answer. Repeat the comparison after
+a provider, parser, wire format or inactivity policy change.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

@@ -201,6 +201,22 @@ inactivity timeout for its `silent_start` fixture. Replay actual deployment
 values separately. Check that a retry can finish the tool round once and
 that persistent silence ends with a terminal error.
 
+### Trace a timeout after the stream opens
+
+When `model_first_event` arrives and `output_bytes` stays zero, check the
+event types at the provider and through Switchyard with a synthetic request.
+Some Responses providers send `response.created` and `response.in_progress`
+before a long period of private generation. Compare worker queue depth,
+prefill and generation rates with `post_tool_stream_activity`. Worker rates
+cover the whole pool. Check concurrent traffic before attributing progress
+to one request. A stream opening alone cannot prove generation continued.
+
+Compare the last completed tool results with the next model input by size
+and structure. Check for the same object in MCP text and structured fields.
+[Replay the wait](learning.md#l092-distinguish-an-open-stream-from-a-silent-start)
+with an exact answer, an unopened request, a stalled stream and a partial
+answer. Verify completed calls execute once and the final event arrives.
+
 ### Trace a chat that ends on a progress update
 
 Find the backend run ID for the reported chat. The compatibility API returns
