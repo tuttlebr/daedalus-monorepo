@@ -40,12 +40,12 @@ entry has enough information for another coding agent to act:
 | Field | Required content |
 | --- | --- |
 | Hypothesis | Suspected cause, predicted task-level effect and contrary result |
-| Scope | Affected producers and consumers, with a link to the full submodule review |
+| Scope | Who needs the task to work, affected producers and consumers, and a link to the full submodule review |
 | Baseline | Build/config identity and representative task measurements |
 | Candidate | Exact patch or overlay, affected docs and regression tests, and how to exercise it |
-| Evaluator | Frozen success assertions, repeated pairs and independent regressions |
+| Evaluator | Fixed improvement criteria and behavior to preserve, tested with repeated pairs and independent regressions |
 | Budget | Calls, wall time and stop conditions proportional to the experiment |
-| Verdict | Retain, reject or unresolved, with measured evidence |
+| Verdict | Retain, reject or unresolved, with measured benefits, costs and reasons for the decision |
 | Continuation | Next discriminating experiment or authorized rollout action |
 
 Prioritize observed avoidable work and failed tasks over speculative tuning.
@@ -116,11 +116,23 @@ a different workload. Separate cold preparation from warm turns and client
 network time. Keep credentials and payloads private. Never replay real user
 traffic or side effects to obtain timings.
 
+For load tests, reproduce the affected clients’ request mix, concurrency and
+cache state with synthetic tasks. Measure correct completions per second at
+the Agent boundary. Compare tail latency and error rate over the same workload.
+Report sample size and timeouts so a faster result cannot hide dropped work.
+For cost per request, divide total cost including retries and fallbacks by
+the number of original requests. If pricing is unknown, report usage separately.
+
 For model behavior, use real models and controlled synthetic data. For dependency
 or fault behavior, use deterministic peers until the candidate passes. Include
 the motivating task, a distinct task that could regress and a failure/recovery
 case. When optimizing a broad surface, use the full relevant suite and fresh
 heldout tasks rather than selecting only easy cases.
+
+For writes, simulate a lost reply after commit and a delayed commit that
+initially reads as absent. Verify the final state and count actual effects
+across all attempts. Compare with a failure before dispatch to check that
+safe recovery still works. Run these cases against an isolated peer.
 
 In the agent repository, the existing paired harness can compare one immutable
 image with two allowed workflow overlays, or two immutable images for code:
@@ -221,9 +233,9 @@ Keep the normal Helm wait for ordinary NodePort and ClusterIP releases.
 When deployment is authorized, use the owning entrypoint and rerun the same
 quality gates against running services. Verify application/API behavior and
 non-node LAN consumers where affected, then compare the claimed metric under
-matched conditions. Successful Helm reconciliation only completes the control
-plane step. A regression requires rollback and another experiment, not relabeling
-the local candidate as a production win.
+matched conditions. Helm reconciliation establishes only control plane success.
+On regression, roll back and repeat the failing client check on the restored
+version before declaring recovery. Use that failure to guide the next experiment.
 
 Without deployment authorization, leave the tested patch/images and concrete
 commands ready and name the scoped action the user can authorize in an ordinary
