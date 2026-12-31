@@ -3,7 +3,9 @@
 The Rust backend runs the Agent loop, authorizes tools and sends requests through
 Switchyard's Responses API. The blended profile starts automatic requests on
 local Inkling. A retry or continuation can send the conversation and tool
-results to OpenRouter. Select `daedalus/low` to keep model generation local.
+results to OpenRouter. Selecting `low` in Chat uses Switchyard's local
+`daedalus/low` alias. Scheduled work and memory processing have their own
+[workload routes](../submodules/daedalus-switchyard/config/routing/workloads.toml).
 
 ## System overview
 
@@ -17,9 +19,9 @@ flowchart TD
         stream -->|open SSE request| agent["Trusted Rust backend"]
         web <-->|website review, checks and private sign-in| agent
         stream -->|persist output| redis
-        auto["Python autonomous worker"] <-->|runs at low · reports and HTML| agent
+        auto["Python autonomous worker"] <-->|scheduled tasks, reports and HTML| agent
         auto <-->|queued tasks, leases, results and documents| redis
-        agent -->|request or continuation with tool results| router["Switchyard"]
+        agent -->|chat, scheduled tasks and tool results| router["Switchyard"]
         agent -->|archive and reopen completed evidence| redis
         agent -->|loopback| python["Python leaf tools"]
     end
@@ -205,10 +207,16 @@ an HTTP 404 before streaming while the Dynamo frontend waits for a worker
 to register. Requests carrying `previous_response_id` or `conversation` keep
 the 404 because the missing resource could be stored provider state.
 
-The Agent maps explicit effort profiles to [passthrough aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml).
-The backend uses `daedalus/low` for autonomous worker runs. Interactive plan
-previews use the main automatic route. Choosing `high` or `max` sends
-the request, including attached tool definitions and results, to OpenRouter.
+The Agent forwards an explicit user choice as a [public alias](../submodules/daedalus-switchyard/config/routing/aliases.toml).
+Choosing `high` or `max` sends the request, including attached tool definitions
+and results, to OpenRouter. Chat without a selection and interactive plan
+previews use the automatic route. Loading a skill leaves the selection intact.
+
+The backend identifies scheduled runs as `daedalus/autonomy` on the same
+Switchyard connection. Switchyard's [workload routes](../submodules/daedalus-switchyard/config/routing/workloads.toml)
+select `low` for these runs and the three background Hindsight operations.
+In the blended profile each stays on local Inkling, including on retries.
+An unavailable local model fails the request.
 
 Other profiles can use the [Decision API](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
 for classification. The active blended route bypasses classification.
@@ -281,7 +289,7 @@ flowchart TD
     agent -->|vector search| vectors
     agent -.->|optional reranking| rank["Nemotron 3.5 Rerank 8B · NVFP4"]
     agent -->|identity-scoped recall and retention| memory["Hindsight API"]
-    memory -->|retain, consolidation, refresh · fixed low| router["Switchyard"]
+    memory -->|workload names for retain, consolidation and refresh| router["Switchyard"]
     memory -->|interactive reflect and vision · automatic| router
     memory --> memdb[("PostgreSQL with vector storage")]
     memory -->|Nemotron adapter| embed
@@ -345,8 +353,10 @@ text embedding interface. Python's JSON encoder applies the existing redaction
 rule to audit rows. The [image build](../submodules/daedalus-hindsight/docs/local-text-routing.md#json-handling-in-the-api-image)
 owns these adaptations and the installed package dependencies.
 
-Hindsight sends text retention, consolidation and mental-model refresh to
-`daedalus/low`. Interactive reflect inherits the main `daedalus` setting.
+Hindsight identifies text retention as `daedalus/hindsight_retain`,
+consolidation as `daedalus/hindsight_consolidation` and mental-model refresh
+as `daedalus/hindsight_refresh`. Switchyard selects the target for each.
+Interactive reflect inherits the main `daedalus` setting.
 The separate vision setting also uses `daedalus`. Both automatic paths can
 reach OpenRouter. Check the [role settings](../submodules/daedalus-hindsight/docs/local-text-routing.md)
 and the destination behind each alias when changing profiles.

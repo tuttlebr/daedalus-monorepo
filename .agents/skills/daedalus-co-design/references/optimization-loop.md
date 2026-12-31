@@ -104,6 +104,16 @@ consuming the reserve. Remove only artifacts owned by the experiment.
 After pressure, check affected controllers, endpoints and ordinary LAN
 application paths even if the test namespace stayed healthy.
 
+Repeat the check **before the rollout** for every node eligible to run a
+replacement pod. A worker can move to the build host even after its image
+was pulled on the current worker. Compare kubelet's `configz` eviction
+settings with `stats/summary` for `node.fs` and `node.runtime.imageFs`.
+When both use one mount, apply the larger free-space requirement to that
+mount. Include the runtime's separate image pull and unpack in the peak.
+Release temporary build copies once the registry digest and signature
+are verified. Check `DiskPressure` and new eviction events through pod
+readiness and the kubelet pressure transition period.
+
 ## Start with a matched baseline
 
 For Agent overhead, time admission to the first Switchyard request, first
@@ -252,7 +262,9 @@ optimizer is installed by this skill.
 ### Verify a scoped Agent image rollout
 
 For an authorized backend image update, save the installed Helm revision and
-effective configuration for rollback. The chart uses `lookup` for existing
+effective configuration for rollback. [Check storage](#check-storage-before-building-images)
+before building and again before replacing the backend and worker.
+The chart uses `lookup` for existing
 Secrets. Render the installed digest with `helm upgrade --dry-run=server --reuse-values`
 and compare it with `helm get manifest`. Account for any existing differences,
 then repeat with only the candidate digest changed. Preserve the existing

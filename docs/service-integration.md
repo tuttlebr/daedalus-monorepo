@@ -2,7 +2,8 @@
 
 The reference Kubernetes deployment and local chat run the Agent loop in
 the Rust backend. It streams model requests through Switchyard and calls
-authorized tools directly.
+authorized tools directly. This guide describes the source contract. See
+the [cluster map](cluster-architecture.md) for the last verified deployment.
 
 ## Follow a tool-backed answer
 
@@ -61,10 +62,10 @@ Configure the Agent's selected workflow and backend environment together:
 | Agent setting | Role when using Switchyard |
 | --- | --- |
 | `TOOL_CALLING_LLM_MODEL_BASE_URL` | Gateway API root reachable from the backend, ending in `/v1` |
-| `TOOL_CALLING_LLM_MODEL_MODEL` | `daedalus` for automatic routing, or an explicit alias from the selected routes |
+| `TOOL_CALLING_LLM_MODEL_MODEL` | `daedalus` for the automatic route |
 | `TOOL_CALLING_LLM_MODEL_API_KEY` | Credential field used by the Agent client; upstream provider keys belong to Switchyard |
 | `llms.<name>.api_type` in workflow YAML | `responses` or `chat`, matching the intended client protocol |
-| `workflow.model_routes` | Maps explicit Agent profiles to gateway aliases |
+| `workflow.model_profiles` | Lists allowed explicit client choices |
 
 The bundled gateway has no caller bearer-key requirement. If the selected Agent
 configuration requires a nonempty key, use a non-secret placeholder for that
@@ -73,19 +74,27 @@ connection. Supply the real provider credentials to Switchyard through the
 setup instead needs that provider's actual credential. Frontend application API
 keys authenticate a different API and should not be sent to the gateway.
 
-Omitting `model_profile` uses the configured main model. It enables automatic
-routing only when that model resolves to the gateway's automatic route.
-The full workflow maps `low`, `high` and `max` to explicit aliases. The minimal
-local workflow has no explicit profile map. Additional generic Agent effort
-labels do not create gateway routes.
-
-Before upgrading, move callers that specify `instant` to `low` or automatic
-routing and let queued and in-flight requests finish. Update the Agent workflow
-before Switchyard. Both gateway versions serve the three retained aliases.
+Switchyard owns routing. An interactive client can choose a public alias
+with `model_profile`. The full workflow allows `low`, `high` and `max`.
+The Agent forwards the choice as `daedalus/<profile>`. Omitting the field
+leaves chat and summaries on `daedalus`. The minimal local workflow has no
+profile list. A skill load never changes the requested name.
 
 Select a root `routes_*.toml` file in Switchyard and follow its includes.
-Explicit aliases bypass the automatic policy. Check the provider and its
-reasoning settings for each target, including fallbacks.
+The [public aliases](../submodules/daedalus-switchyard/config/routing/aliases.toml)
+and [workload routes](../submodules/daedalus-switchyard/config/routing/workloads.toml)
+are separate from automatic classification. A scheduled execution uses
+`daedalus/autonomy` on the main Agent connection. Plan previews and direct
+compatibility requests use the main model. Configure target selection and
+fallback in Switchyard. Keep provider-specific reasoning settings separate.
+
+**Upgrade Switchyard first.** Confirm that every replica serves the new
+workload names before upgrading the Agent and Hindsight. Older callers
+continue to work through the retained public aliases. Older gateway replicas
+cannot serve the new names. Roll back both callers before reverting the
+gateway. Preserve `AUTONOMOUS_LLM_MODEL_BASE_URL` and
+`AUTONOMOUS_LLM_MODEL_API_KEY` for Kubernetes MCP when removing the
+obsolete model override.
 
 The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
 uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
@@ -93,9 +102,12 @@ Automatic requests start on `low` with the local `thinkingmachines/Inkling-2-Min
 Repeated tool timeouts or a local availability failure can switch the
 request to `high`. OpenRouter receives the conversation and tool results
 for both `high` (Mistral 5 Nano) and explicit `max` (Mistral 5 Flash).
-Use `daedalus/low` to keep generation local. The normal Agent task and cache headers
-remain valid across both routing policies. The backend's optional autonomous
-model override can pin worker runs to `daedalus/low`.
+On blended, the scheduled and background memory routes select the local
+target with no hosted fallback. A manual `low` choice has the same locality
+on this profile. The Agent echoes a selection only from the gateway's
+`x-model-router-selected-model` response header on automatic continuations.
+Stage re-evaluates each request. Decision profiles can use that receipt to
+continue the same run on another replica.
 
 The blended profile enables `fallback_on_not_found` on the local client.
 When Dynamo is reachable but its model is still registering, a generation
@@ -326,10 +338,11 @@ when a current fact changes and keep authorization in the application.
 Hindsight owns the API images and database.
 Context can deploy Hindsight and supply its embedding and reranking services.
 Before enabling memory, check the model for each Hindsight role against the
-selected gateway routes. The chart uses `daedalus/low` for text retention,
-consolidation and mental-model refresh. Interactive reflect and vision use
-`daedalus`. Check private overrides and every reachable provider, including
-fallback. A role's reasoning setting alone cannot enforce locality. Redis chat
+selected gateway routes. The chart sends `daedalus/hindsight_retain`,
+`daedalus/hindsight_consolidation` and `daedalus/hindsight_refresh` for
+background text operations. Interactive reflect and vision use `daedalus`.
+Check every reachable provider, including fallback. An operation's reasoning
+setting alone cannot enforce locality. Redis chat
 history, Milvus documents and Hindsight memory have separate retention rules.
 [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md)
 

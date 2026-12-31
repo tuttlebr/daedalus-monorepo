@@ -168,6 +168,10 @@ Inspect only the fields needed to test an explanation.
   attempts in failed runs. For Stage, check the target again after each tool
   result. For Decision, check the opening classification and target reuse.
   Classifier tokens measure a different request from the answering model's input.
+  For a scheduled job or Hindsight operation, match its workload name to
+  the route in the mounted Switchyard configuration. Verify the selected
+  target and actual upstream client. An effort value in a provider body
+  cannot establish which route ran.
 - Check the decision service, autonomous worker, stream workers and dependencies
   separately. Compare their outcomes to the Agent's receipts. Join only on
   propagated IDs. If none are available, keep service counts separate.

@@ -45,6 +45,8 @@ of the same operation. Otherwise report the uncertainty without resubmitting.
 
 - [Switchyard](references/contract-map.md#model-request-and-continuation) owns
   provider requests, routing, fallback, tool IDs and stream completion.
+  Keep routing directives in Switchyard. Callers may identify the workload,
+  pass an explicit user choice and echo a gateway selection for the same run.
 - [Sandbox](references/sandbox-contract.md) handles execution and linting.
   Verify workspace scope, timeouts, collection and authenticated delivery.
 - [Context](references/context-contract.md) owns ingestion, retrieval and MCP.

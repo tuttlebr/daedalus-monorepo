@@ -18,7 +18,12 @@ ROOT = Path(__file__).resolve().parents[4]
 AGENT = ROOT / "submodules/daedalus-agent"
 GATEWAY = ROOT / "submodules/daedalus-switchyard"
 HINDSIGHT = ROOT / "submodules/daedalus-hindsight"
-BACKGROUND_ALIAS = "daedalus/low"
+AUTONOMY = "daedalus/autonomy"
+MEMORY = {
+    "RETAIN_LLM": "daedalus/hindsight_retain",
+    "CONSOLIDATION_LLM": "daedalus/hindsight_consolidation",
+    "MENTAL_MODEL_REFRESH_LLM": "daedalus/hindsight_refresh",
+}
 # A gateway alias, not a path, image or Secret reference such as daedalus/values.yaml.
 ALIAS = re.compile(r"(?<![\w./-])daedalus(?:/[a-z_]+)?(?![\w/-]|\.\w)")
 
@@ -41,13 +46,13 @@ class ModelAliasBoundaryTest(unittest.TestCase):
 
     def test_shipped_workflow_profiles_resolve_on_every_provider(self):
         workflow = yaml.safe_load((AGENT / "backend/tool-calling-config.yaml").read_text())
-        routes = workflow["workflow"]["model_routes"]
-        self.assertTrue(routes)
-        for profile, value in routes.items():
-            # ${NAME:-default}: the default is what an unset deployment sends.
-            default = re.fullmatch(r"\$\{[A-Z0-9_]+:-([^}]+)\}", value)
-            self.assertIsNotNone(default, f"{profile} has no default alias")
-            self.assert_served(default[1], f"workflow.model_routes.{profile}")
+        settings = workflow["workflow"]
+        for removed in ("model_routes", "request_model_profiles", "skill_model_profiles"):
+            self.assertNotIn(removed, settings)
+        self.assertTrue(settings["model_profiles"])
+        for profile in settings["model_profiles"]:
+            self.assert_served("daedalus/" + profile, "workflow.model_profiles")
+        self.assert_served(AUTONOMY, "authenticated scheduled work")
 
     def test_template_aliases_and_examples_resolve_on_every_provider(self):
         """Comments count: a documented example is what an operator pastes."""
@@ -61,17 +66,22 @@ class ModelAliasBoundaryTest(unittest.TestCase):
                 for alias in ALIAS.findall(line)
                 if "/" in alias or re.match(r"#?\s*[A-Z0-9_]*MODEL[A-Z0-9_]*=daedalus$", line)
             }
-            self.assertTrue(aliases, f"{name} names no gateway alias")
+            if name == ".env.template":
+                self.assertTrue(aliases, f"{name} names no gateway alias")
+            for line in lines:
+                self.assertNotRegex(line, r"\b(?:AUTONOMOUS_LLM_MODEL_MODEL|DAEDALUS_COMPAT_MODEL_NAME|DAEDALUS_LLM_\w+_MODEL)=")
             for alias, number in sorted(aliases):
                 self.assert_served(alias, f"{name}:{number}")
 
-    def test_blended_background_alias_is_fixed_and_local(self):
-        self.assert_served(BACKGROUND_ALIAS, "background tasks")
+    def test_blended_background_workloads_stay_local(self):
         config = tomllib.loads(compose_routes(GATEWAY / "routes_blended.toml"))
         aliases = {route["id"]: route for route in config["routes"].values()}
-        route = aliases[BACKGROUND_ALIAS]
-        self.assertEqual((route["type"], route["target"]), ("passthrough", "low"))
-        self.assertEqual(config["targets"][route["target"]]["llm_client"], "local")
+        targets = config["targets"]
+        for workload in (AUTONOMY, *MEMORY.values()):
+            with self.subTest(workload=workload):
+                route = aliases[workload]
+                self.assertEqual(route["type"], "passthrough")
+                self.assertEqual(targets[route["target"]]["llm_client"], "local")
 
     def test_hindsight_background_defaults_match_the_gateway_alias(self):
         # Public CI leaves the private submodule empty. A populated checkout
@@ -85,9 +95,10 @@ class ModelAliasBoundaryTest(unittest.TestCase):
             for line in (HINDSIGHT / ".env.example").read_text().splitlines()
             if line.startswith("HINDSIGHT_API_") and "=" in line
         )
-        for role in ("RETAIN_LLM", "CONSOLIDATION_LLM", "MENTAL_MODEL_REFRESH_LLM"):
+        for role, identity in MEMORY.items():
             key = f"HINDSIGHT_API_{role}_MODEL"
-            self.assertEqual(settings[key], BACKGROUND_ALIAS)
+            self.assertEqual(settings[key], identity)
+            self.assert_served(identity, key)
             self.assertEqual(examples[key], settings[key])
         for role in ("LLM", "VLM"):
             key = f"HINDSIGHT_API_{role}_MODEL"

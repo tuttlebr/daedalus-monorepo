@@ -365,7 +365,8 @@ def check(agent_binary, gateway_binary, routes_path):
                 f"http://127.0.0.1:{agent_port}",
             )
             # Canonical explicit levels match the current gateway inventory.
-            model_routes = {level: "daedalus/" + level for level in config["targets"]}
+            model_profiles = list(config["targets"])
+            workload = config["routes"]["autonomy"]
             agent_config = {
                 "functions": {"current_datetime_tool": {"_type": "current_datetime"}},
                 "llms": {
@@ -382,7 +383,7 @@ def check(agent_binary, gateway_binary, routes_path):
                     "_type": "daedalus_rust_agent",
                     "llm_name": "main",
                     "tools": ["current_datetime_tool"],
-                    "model_routes": model_routes,
+                    "model_profiles": model_profiles,
                 },
             }
             path = directory / "agent.json"
@@ -396,6 +397,10 @@ def check(agent_binary, gateway_binary, routes_path):
                 "DAEDALUS_PREPARATION": "rust",
                 "DAEDALUS_AUTHORIZATION": "rust",
                 "DAEDALUS_TOOL_EXECUTOR": "disabled",
+                # A stale caller setting must never override Switchyard.
+                "AUTONOMOUS_LLM_MODEL_MODEL": "daedalus/max",
+                "AUTONOMOUS_LLM_MODEL_BASE_URL": "http://127.0.0.1:1/v1",
+                "AUTONOMOUS_LLM_MODEL_API_KEY": "synthetic",
             }
             for client in [classifier, *config["llm_clients"].values()]:
                 if client.get("api_key_env"):
@@ -440,12 +445,14 @@ def check(agent_binary, gateway_binary, routes_path):
                     cases = [
                         *([(None, "missing_model")] if check_missing else []),
                         (None, "normal"),
+                        (None, "autonomy"),
+                        ("max", "autonomy"),
                         *[
                             (None, "classify_" + level)
                             for level in classifier.get("choices", {})
                             if level != "low"
                         ],
-                        *[(level, "normal") for level in model_routes],
+                        *[(level, "normal") for level in model_profiles],
                         *([(None, "timeout")] if classifier else []),
                         (None, "silent_start"),
                         ("low", "upstream_failure"),
@@ -460,10 +467,12 @@ def check(agent_binary, gateway_binary, routes_path):
                                 "deep",
                                 "deep_max",
                                 "none",
+                                "autonomy",
+                                "hindsight_retain",
                                 *(
                                     level
                                     for level in ("instant", "medium", "xhigh")
-                                    if level not in model_routes
+                                    if level not in model_profiles
                                 ),
                             )
                         ],
@@ -484,11 +493,19 @@ def check(agent_binary, gateway_binary, routes_path):
                         }
                         if profile is not None:
                             body["additional_props"] = {"model_profile": profile}
+                        headers = dict(internal)
+                        if mode == "autonomy":
+                            headers["x-daedalus-execution-scope"] = "autonomy"
+                            body["autonomy_task"] = {
+                                "id": f"fixture-{index}",
+                                "kind": "calendar_discovery",
+                                "max_tool_calls": 5,
+                            }
                         request = Request(
                             agent_url + "/v1/chat/completions",
                             data=json.dumps(body).encode(),
                             headers={
-                                **internal,
+                                **headers,
                                 "x-conversation-id": "shared-fixture-conversation",
                                 "x-daedalus-request-id": f"fixture-{index}",
                             },
@@ -544,6 +561,8 @@ def check(agent_binary, gateway_binary, routes_path):
                             ), text
                             failed = mode in ("upstream_failure", "midstream_abort", "silent_start")
                             target = fallback if mode == "timeout" else profile or selected(choice)
+                            if mode == "autonomy":
+                                target = workload["target"]
                             expected = [target] * (3 if failed else 2)
                             if mode == "missing_model":
                                 # Stage re-evaluates after the tool result. Both requests
@@ -557,7 +576,10 @@ def check(agent_binary, gateway_binary, routes_path):
                                 assert effort(payload) == effort(
                                     config["targets"][target]["extra_body"]
                                 )
-                            assert state["judges"] == judge_count(profile, 2 + int(mode == "silent_start")), state
+                            judges = 0 if mode == "autonomy" else judge_count(
+                                profile, 2 + int(mode == "silent_start")
+                            )
+                            assert state["judges"] == judges, state
                             assert tool_results(state["providers"][-1]) == ["call_clock"], (
                                 state["providers"][-1]
                             )

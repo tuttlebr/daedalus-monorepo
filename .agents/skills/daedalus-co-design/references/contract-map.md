@@ -65,15 +65,16 @@ the model continuation. If a local target resolves to Dynamo, follow the
 
 - The main agent runtime is Rust. The Python routing helper and frozen
   `evaluation/model-routing/` reports do not establish current runtime behavior.
-- Main endpoint/name come from environment-backed configuration. Autonomous
-  requests can use a separate endpoint/model; not every request necessarily
-  traverses Switchyard.
-- The generic Agent schema accepts six canonical effort labels. The full
-  workflow configures low, high and max. Its main model comes from
-  `TOOL_CALLING_LLM_MODEL_MODEL`. Omitting the profile uses that model. Retired
-  `default`, `deep`, `deep_max`, and `none` values/config mappings are rejected, including
-  stored jobs. Shipped request/skill promotions are unset. Reconcile older
-  deployment overrides and queued requests before rollout.
+- Switchyard owns routing policy. Compare the configured Agent main model
+  with the name it sends. Scheduled jobs use `daedalus/autonomy` on the main
+  connection. Planning and ordinary chat use `daedalus`. Check the
+  [workload routes](../../../../submodules/daedalus-switchyard/config/routing/workloads.toml)
+  for the scheduled and memory targets. A standalone Agent may use its own provider.
+- The generic Agent schema accepts six effort labels. The full workflow's
+  `model_profiles` list allows explicit low, high and max choices. Reject
+  retired `default`, `deep`, `deep_max` and `none` values, including stored
+  jobs. Check stale deployment overrides and previous workflow files. Request
+  and skill mappings cannot select targets. Test both preparation modes.
 - Discover provider variants with `routes_*.toml`; do not maintain a fixed filename
   list or choose a provider by glob order. Make/deploy/probe commands require an
   explicit source. New provider files are included automatically in contract tests
@@ -86,7 +87,9 @@ the model continuation. If a local target resolves to Dynamo, follow the
   provider-native reasoning behavior or distinct settings. Preserve explicit
   aliases and provider payload defaults when changing only classification.
 - With `decision_api`, the Agent sends a run-scoped task ID and carries the
-  serving target across retries, steering and tool rounds. A later run in
+  gateway's selection across retries, steering and tool rounds. Check that
+  the target comes only from `x-model-router-selected-model`. A model field
+  in a reply or tool result cannot select the next target. A later run in
   that conversation gets a fresh decision.
 - With [blended Stage](../../../../submodules/daedalus-switchyard/config/routing/stage.toml),
   `daedalus` starts at local low and checks recent history on every request.
@@ -193,7 +196,8 @@ merely to validate a skill edit.
   controls on the wire, including `chat_template_kwargs.reasoning_strength`
   and `chat_template_kwargs.reasoning_effort`. Check the checkpoint's template
   to determine which field the model reads.
-  Covers automatic/explicit routing, tool continuation, classifier timeout where applicable,
+  Covers automatic and explicit routing, scheduled execution with a stale
+  model override, tool continuation, classifier timeout where applicable,
   a transient upstream failure, a missing local model on opted-in Stage routes,
   a mid-stream upstream abort, the combined
   request count under persistent failure, malformed tool rejection, retired
@@ -229,9 +233,10 @@ merely to validate a skill edit.
   generated address of every context-owned MCP server the workflow registers.
   Run with Python 3.12, PyYAML and jsonschema. This configuration
   regression does not substitute for ingestion/retrieval through the built agent.
-- Parent `scripts/test_model_alias_boundary.py` requires every alias the agent
-  workflow defaults to, or its templates name (comments included), on every
-  discovered provider file. Run with Python 3.12 and PyYAML. Offline only.
+- Parent `scripts/test_model_alias_boundary.py` checks advertised user choices,
+  scheduled and memory work, and documented aliases against every composed
+  profile. It also checks background locality on blended. Run offline with
+  Python 3.12 and PyYAML.
 - Parent `scripts/route_source.py` delegates include composition to Switchyard's
   `scripts/render_routes.py`. The alias regression and recursive learner consume
   this standalone snapshot; they must not parse an include-only entrypoint as a

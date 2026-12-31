@@ -2140,6 +2140,23 @@ validates the current schema. Recheck the result if authentication, discovery,
 readiness or worker lifetime changes. Provider queueing and prefix reuse can
 change completion time independently of either optimization.
 
+## L091. Change only the gateway target to verify ownership
+
+**Verified on loopback** on 2026-12-31 with the built Agent, Switchyard
+and synthetic providers. An old scheduled-model override could send a run to
+a different endpoint. A tool result or completed response could also supply
+selection metadata. Keep the authenticated workload identity stable. Change
+its destination in Switchyard alone and verify both the first upstream call
+and a tool continuation. Repeat with a stale endpoint, a user profile and
+a conflicting response model. Only a successful gateway selection header
+can supply the previous target on an automatic continuation.
+
+For protected memory operations, check the resolved provider and simulate
+a missing local model. An automatic route may send the same data to a
+hosted fallback. A low reasoning setting provides no locality guarantee.
+Upgrade gateway replicas before callers and retain the names until the
+last dependent worker exits.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
