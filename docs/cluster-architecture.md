@@ -113,12 +113,16 @@ stream can open before the model finishes private reasoning. After a
 successful tool call, the backend allows up to 120 seconds between events
 until the first answer text. The first event and subsequent text still use
 the [60-second limit](../submodules/daedalus-agent/docs/operations.md#timeouts-and-tool-concurrency).
+Generated text, reasoning or tool arguments renew the local Agent's
+30-minute interactive run timer. WebSocket and SSE keepalives preserve
+the connection independently.
 
 When a serving target declares its context window, Switchyard returns that
 capacity with the response. The Agent uses it and the model's reported input
 usage to budget later calls. The full workflow archives completed reads in the
 user's Redis tool-output cache under pressure. A model can reopen an exact
-document or sandbox result by reference. The live workflow selects the
+document or sandbox result by reference. Large read-only MCP results can
+also be archived after an explicit context rejection. The live workflow selects the
 deterministic policy. [Agent context policy](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/long-running-workflows.md#context-during-a-run) · [Gateway target metadata](https://github.com/tuttlebr/daedalus-switchyard/blob/main/docs/standalone-decision-routing.md)
 
 The v1 API sends general commands and offline checks to fresh OpenShell

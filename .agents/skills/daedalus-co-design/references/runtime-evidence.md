@@ -211,6 +211,15 @@ prefill and generation rates with `post_tool_stream_activity`. Worker rates
 cover the whole pool. Check concurrent traffic before attributing progress
 to one request. A stream opening alone cannot prove generation continued.
 
+When `inactive=false`, inspect the terminal event even if the stream had
+a long gap. A valid progress message can precede an unreadable tool batch.
+Compare `model_tool_arguments_rejected`, its output limit flag, and the
+retry or final failure with the provider's usage. Reproduce with one
+malformed proposal and one valid sibling. Verify neither runs, earlier
+results survive, and a fresh call succeeds once. Repeat with persistent
+corruption. Test explicit context rejection separately with a large MCP
+read, an exact archive lookup and a second identity denied access.
+
 Compare the last completed tool results with the next model input by size
 and structure. Check for the same object in MCP text and structured fields.
 [Replay the wait](learning.md#l092-distinguish-an-open-stream-from-a-silent-start)

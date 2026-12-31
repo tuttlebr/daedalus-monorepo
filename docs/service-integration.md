@@ -128,6 +128,15 @@ the completed tool results and the next model input separately. The Agent
 can omit a duplicate MCP text block from that input while keeping both
 representations in the activity event.
 
+An interrupted answer can also follow a completed model stream. Check
+`model_call_failed` and `model_retry_scheduled` for `malformed_tool_arguments`.
+After a successful tool result, interactive chat can ask the model to
+correct a rejected batch once. The Agent retains the earlier results,
+discards all proposals in the rejected batch and checks each fresh call.
+For a confirmed context overflow, the Agent can instead archive large
+read-only MCP results in the user's Redis cache and give the model an exact
+[retrieval reference](../submodules/daedalus-agent/docs/long-running-workflows.md#context-during-a-run).
+
 The other shipped profiles use the [Nemotron classifier](../submodules/daedalus-switchyard/config/decision/nemotron.toml)
 and [task policy](../submodules/daedalus-switchyard/config/routing/four-category.toml).
 Switchyard checks the Decision API's model and context, fits the classification
