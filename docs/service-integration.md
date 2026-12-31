@@ -471,10 +471,11 @@ There is no automatic fallback between v1 and v2.
 See [Sandbox architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/ARCHITECTURE.md).
 
 For either API, the Agent checks the returned bytes and calls the frontend's
-authenticated artifact publisher. The publisher stores the file and returns a
-download link. Configure
-`DAEDALUS_ARTIFACT_PUBLISH_URL`, the internal credential and Agent object storage
-alongside the sandbox connection.
+authenticated artifact publisher. Configure `DAEDALUS_ARTIFACT_PUBLISH_URL`,
+the internal credential and Agent object storage alongside the sandbox connection.
+The Agent returns a link only after validating the publisher's successful
+response. A server error or unreadable receipt can follow a completed upload.
+The Agent reports the uncertainty without repeating the upload.
 
 ### Check a saved automation’s browser and document
 

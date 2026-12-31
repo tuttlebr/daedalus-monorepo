@@ -381,7 +381,9 @@ flowchart LR
     redis["Redis · sessions, history and queue"] -->|data mount| disk[("Node-local persistent volume")]
 ```
 
-Exploration snapshots, Milvus data and Agent-owned files share one MinIO Service. The frontend writes uploads and published artifacts to object storage. Redis holds published artifact metadata. The stream worker passes file references. Redis chat state lives on a node-local volume. [Agent storage](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/README.md) · [Artifact publication](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/server/sandboxArtifactStore.ts)
+Exploration snapshots, Milvus data and Agent-owned files share one MinIO Service. The frontend writes the file to object storage and its download metadata to Redis. Redis chat state lives on a node-local volume. [Agent storage](https://github.com/tuttlebr/daedalus-agent/blob/main/helm/daedalus/README.md)
+
+For both Sandbox APIs, the Agent validates the frontend's publication receipt before passing a file reference to the stream worker. If the response is lost after storage, the Agent reports the upload as unconfirmed and leaves the stored file intact. [Artifact publication](https://github.com/tuttlebr/daedalus-agent/blob/main/frontend/server/sandboxArtifactStore.ts) · [Delivery checks](service-integration.md#connect-execution-and-artifacts)
 
 ## Network visibility, traces and metrics
 

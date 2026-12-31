@@ -66,6 +66,12 @@ target and a returned metric sample.
   returns fewer bytes with `truncated: true`; build fixtures from that shape.
   A collected path is not a downloadable artifact; frontend publication must
   succeed before returning the authenticated link.
+- For both APIs, compare the publisher's writes with the next model receipt.
+  In `builder/migration/llm_sandbox_http_check.py`, the publisher can record
+  the upload before a 503, disconnect or malformed reply. Expect one upload,
+  an uncertain outcome and no link. Check that a 413 before storage reports
+  rejection and that a client close error after a valid receipt preserves
+  the download. Both adapters can agree on a wrong result.
 - The Rust adapter retries discovery GETs, not uncertain execution/publication
   POST transport failures. Do not copy generic retry pseudocode from older API
   notes over the implemented no-blind-replay contract. Agent cancellation or
