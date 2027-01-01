@@ -98,7 +98,9 @@ obsolete model override.
 
 The [blended profile](../submodules/daedalus-switchyard/routes_blended.toml)
 uses the [stage router](../submodules/daedalus-switchyard/config/routing/stage.toml).
-Automatic requests start on `low` with the local `thinkingmachines/Inkling-2-Mini` base model.
+Automatic requests start on `low`. The local worker serves
+[`OBLITERATUS/Inkling-2-Mini-OBLITERATED`](cluster-architecture.md#model-routing-weights-and-gpu-execution)
+under the existing name `thinkingmachines/Inkling-2-Mini`.
 Repeated tool timeouts or a local availability failure can switch the
 request to `high`. OpenRouter receives the conversation and tool results
 for both `high` (Mistral 5 Nano) and explicit `max` (Mistral 5 Flash).
@@ -298,6 +300,11 @@ including role/prefix handling, dimensions, normalization and truncation. Use
 Context's `stack/rag-schema.yaml`, component lock and collection contracts when
 changing either side. An embedding change can require a new collection generation;
 service deployment alone does not re-embed stored documents.
+
+The [retriever profile](../submodules/daedalus-context/nemotron-retriever/chart/values-daedalus.yaml)
+opts both model servers out of vLLM usage reports and Hugging Face Hub telemetry.
+Keep those settings when replacing the Helm `extraEnv` lists. Model downloads
+and local health checks remain available.
 
 The Agent uses `/rerank` and `results[].relevance_score`; NIM-compatible clients
 use `/v1/ranking` and `rankings[].logit`. Scores are raw logits. The Rust domain

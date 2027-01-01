@@ -2175,6 +2175,21 @@ Check token budgets separately. More time cannot turn a provider's explicit
 `response.incomplete` into a completed answer. Repeat the comparison after
 a provider, parser, wire format or inactivity policy change.
 
+## L093. Check the next GPU container before replacing a single worker
+
+**Verified on 2027-01-01** during an Inkling L40S rollout. The previous
+worker still served requests while the loaded NVIDIA kernel module and
+the host libraries belonged to different driver revisions. The replacement
+could not mount the persistence socket listed in the device specification.
+
+Before releasing the only GPU worker, compare host and container
+`nvidia-smi`, the loaded module, installed driver and generated CDI mount
+sources. Check the persistence socket when the specification includes it.
+Inventory other GPU users before any driver recovery. Verify device
+discovery, allocation, monitoring and a real model request after recovery.
+When the serving name stays fixed, also verify the artifact digest and load
+event on each rank. The model list alone cannot identify the new weights.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

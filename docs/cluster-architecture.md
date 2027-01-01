@@ -193,18 +193,17 @@ requirements and restore its matching label.
 flowchart TD
     router["Switchyard · stage router"] -->|high · Mistral 5 Nano| hosted["OpenRouter · mistral/eu"]
     router -->|explicit max · Mistral 5 Flash| hosted
-    router -->|low · Inkling-2-Mini base model| front
+    router -->|low · thinkingmachines/Inkling-2-Mini| front
     lb["MetalLB · L2 announcement"] --> gw
     subgraph serving["Local serving · daedalus-dynamo"]
-        gw["agentgateway · inference Gateway"] -->|base or inkling-codex| front
+        gw["agentgateway · inference Gateway"] -->|thinkingmachines/Inkling-2-Mini| front
         gw -->|catalog route| catalog["Model catalog"]
-        front["NVIDIA Dynamo CPU frontend"] -->|TCP requests| worker["vLLM · Inkling-2-Mini"]
-        adapter["DynamoModel · inkling-codex"] -->|Dynamo Operator 1.8.0 loads LoRA| worker
+        front["NVIDIA Dynamo CPU frontend"] -->|TCP requests| worker["vLLM · OBLITERATUS Inkling-2-Mini"]
         worker -->|tensor parallelism of 2| gpu["2 × NVIDIA L40S"]
         mx["ModelExpress"] --> mxredis[("Redis")]
-        mx -->|stage weights| cache[("Shared NFS model cache")]
+        mx -->|stage original Inkling snapshot| cache[("Shared NFS model cache")]
         front -->|mount| cache
-        worker -->|base weights and LoRA files| cache
+        worker -->|verify GGUF and read support files| cache
     end
 ```
 
@@ -239,41 +238,46 @@ streams all three tiers over the Responses API. OpenRouter serves Mistral 5
 Nano for `high` and Mistral 5 Flash for `max`. Both enable reasoning and
 restrict provider selection to `mistral/eu` with provider fallback disabled.
 
-The `low` target calls the Dynamo frontend directly. It uses the
-`thinkingmachines/Inkling-2-Mini` base model and defaults
-to `high` for `chat_template_kwargs.reasoning_effort`.
-Switchyard reports a 524,288-token context window for this target. The inference
-Gateway sends model listings to the catalog and routes both the base model
-and the adapter to that frontend. [Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
+The `low` target calls the Dynamo frontend directly with the serving name
+`thinkingmachines/Inkling-2-Mini`. It defaults to `high` for
+`chat_template_kwargs.reasoning_effort`. The inference Gateway routes that
+same name to the frontend and sends model listings to the catalog.
+Both Switchyard and the catalog report a 524,288-token context window.
+[Dynamo integration](../.agents/skills/daedalus-co-design/references/dynamo-contract.md)
 
 The CPU frontend reports the generated token count for each opted-in
 Responses stream. Switchyard enables this on the blended local client.
 The Agent can then recognize progress while Inkling buffers its reasoning.
 The [stream contract](service-integration.md) keeps these counts out of
-user messages and token accounting. After a frontend rollout, check that
-both model IDs appear on the frontend's own `/v1/models` endpoint before
-testing generation. The pod can become ready while discovery is still running.
+user messages and token accounting. After a frontend rollout, wait for
+`thinkingmachines/Inkling-2-Mini` on the frontend's own `/v1/models`
+endpoint before testing generation. The pod can become ready while discovery
+is still running.
 
-Gateway clients select `inkling-codex` in the request's `model` field to use the [Codex adapter](https://huggingface.co/harness-hub/Inkling-2-Mini-codex-adapted). The same worker serves both IDs. It verifies the rank-32 adapter files on the model cache volume at startup. The operator uses the worker's `modelRef` to find the base model and loads the adapter through the worker's internal API.
+The worker loads the text weights from
+[`OBLITERATUS/Inkling-2-Mini-OBLITERATED`](https://huggingface.co/OBLITERATUS/Inkling-2-Mini-OBLITERATED/tree/c36a0ec6815b53feb95be185bdab6fac0241bcc0).
+It caches the pinned GGUF on the shared volume and verifies its SHA-256 at
+each start. ModelExpress stages the original Inkling snapshot for the model
+configuration, tokenizer, chat template, image processor, vision encoder
+and speculative draft. The release serves a single model without a LoRA.
 
 The frontend discovers workers through Kubernetes, sends requests over TCP and uses ZeroMQ for events. Dynamo Operator 1.8.0 runs in `dynamo-system` and reconciles the Inkling graph in `daedalus-dynamo`. The graph retains its 1.6.0 operator origin, which preserves its existing probe and environment defaults. The [model recipe](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml) selects the serving images independently.
 
 The default Kubernetes scheduler places Inkling's vLLM worker. The cluster also runs KAI Scheduler v0.19.1, Grove v0.2.1-beta1 and LeaderWorkerSet. Grove manages gang recovery for workloads that use PodCliqueSets. The cluster has amd64 and arm64 nodes with L40S, A30 and GB10 GPUs. [Controller versions and upgrade path](../submodules/daedalus-dynamo/README.md#upgrade-the-dynamo-operator)
 
-Inkling-2-Mini runs on two L40S GPUs with tensor parallelism of two. Both
-model IDs reuse prompt prefixes in a shared BF16 KV cache. Each request can
+Inkling-2-Mini runs on two L40S GPUs with tensor parallelism of two. Requests
+reuse prompt prefixes in a shared BF16 KV cache. Each request can
 use up to 524,288 tokens across input and output. Up to four sessions share
 the available memory and a batch limit of 8,192 tokens. The worker captures
 CUDA graphs for selected prefill sizes through 1,280 tokens so a short
 addition to a cached history can reuse a graph.
 
-The checkpoint’s three-layer DSpark draft proposes seven tokens at a time.
-The target verifies them with the preceding token. The [L40S TP2 profile](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml)
-selects the worker’s [full-attention and expert kernels](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-attention-and-experts)
-for supported layouts. The worker verifies vLLM file hashes before applying
-the patches at startup. A ConfigMap supplies the [rank-32 LoRA settings](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#l40s-lora-kernels).
-The adapter kernel adds its result directly to contiguous BF16 outputs.
-The shared model and adapter weights stay unchanged.
+The three-layer DSpark draft proposes seven tokens at a time. The target
+verifies them with the preceding token. The [L40S TP2 profile](../submodules/daedalus-dynamo/values/thinkingmachines/inkling-2-mini/l40s/tp2-pp1-dp1.yaml)
+selects the attention kernels and [GGUF loader and expert projections](../submodules/daedalus-dynamo/runtime/inkling-2-mini/README.md#gguf-text-weights-on-l40s).
+The expert kernels decode IQ4_NL weights and the first six layers’ Q5_1
+down projections as they run. The worker verifies the vLLM file hashes
+before applying its patches at startup.
 
 ## How documents and memories reach the Agent
 
@@ -336,7 +340,7 @@ For [place lookups](service-integration.md#place-lookups), the Agent calls
 the geocoding MCP server over the cluster network. The server queries Photon
 in the same namespace and returns OpenStreetMap features to the Agent.
 
-Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. Its adapter keeps up to eight classification requests in flight across callers while vLLM schedules up to four sequences. [Deployed retriever settings](../submodules/daedalus-context/nemotron-retriever/chart/values-daedalus.yaml)
+Context runs the embedder and reranker in separate vLLM servers, each on one L40S. Both load NVFP4 weights with vLLM usage reports and Hugging Face Hub telemetry disabled. The reranker uses Marlin with BF16 activations and serves requests under `Nemotron-3.5-Rerank-8B`. Its adapter keeps up to eight classification requests in flight across callers while vLLM schedules up to four sequences. [Deployed retriever settings](../submodules/daedalus-context/nemotron-retriever/chart/values-daedalus.yaml)
 
 Hindsight stores memories in PostgreSQL and calls the Nemotron services for embedding and reranking. The Agent retrieves memories for the authenticated user and includes them in model requests through Switchyard. Infrastructure tools use separate MCP connections. [Hindsight integration](../.agents/skills/daedalus-co-design/references/hindsight-contract.md) · [Context services](https://github.com/tuttlebr/daedalus-context/blob/main/README.md)
 
@@ -423,6 +427,6 @@ ServiceMonitor. Match the v1 command request ID to the broker's launch
 and completion events to verify sandbox identity and teardown. For WebKit,
 use the preview Pod UID. The production worker trace relay is disabled.
 
-The Rust Agent exports spans to Phoenix over OTLP. Phoenix stores traces in PostgreSQL on a node-local volume. [Agent trace exporter](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/runtime/src/telemetry.rs)
+The Rust Agent exports spans to Phoenix over OTLP. Phoenix stores traces in PostgreSQL on a node-local volume. Phoenix's own UI analytics are disabled. The Agent still exports traces and Prometheus still scrapes the service. [Agent trace exporter](https://github.com/tuttlebr/daedalus-agent/blob/main/builder/runtime/src/telemetry.rs)
 
 Prometheus collects application and network metrics, host metrics from node exporter and GPU metrics from DCGM Exporter. NVIDIA GPU Operator manages DCGM Exporter, device discovery, the device plugin and Container Toolkit. Grafana provides dashboards and Alertmanager handles alerts. For endpoint availability, use Blackbox Exporter's `probe_success`. The Agent, frontend and sandbox have HTTP probes, and the inference gateway has a TCP probe.

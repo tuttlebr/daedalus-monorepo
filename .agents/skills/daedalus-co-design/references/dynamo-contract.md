@@ -30,6 +30,10 @@ limit and KV allocation as applicable. [Recipe guide](../../../../submodules/dae
   For a shared chart or layer, include another affected recipe. Trace generated
   settings to their source and check pinned release compatibility before
   changing recipes or deployment defaults.
+- Before restarting a single GPU worker, [check the host driver and CDI
+  mounts](learning.md#l093-check-the-next-gpu-container-before-replacing-a-single-worker).
+  For a checkpoint swap under the same serving name, match the loaded file
+  and digest to the recipe on top of verifying public discovery.
 - For an authorized probe, compare a synthetic completion at the serving
   frontend, through the selected Switchyard alias, and through the affected
   Agent consumer. Include the tool result and next model turn for a tool task.
