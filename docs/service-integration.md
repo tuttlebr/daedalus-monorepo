@@ -5,6 +5,10 @@ the Rust backend. It streams model requests through Switchyard and calls
 authorized tools directly. This guide describes the source contract. See
 the [cluster map](cluster-architecture.md) for the last verified deployment.
 
+The [service connection proposal](service-connections.md) describes per-user
+isolation. Its [draft approval matrix](service-connections.md#draft-approval-matrix)
+awaits audit and changes no current permissions.
+
 ## Follow a tool-backed answer
 
 ```mermaid
