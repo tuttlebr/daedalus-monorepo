@@ -16,34 +16,53 @@ CONNECTORS = {
     "H": "Hindsight",
 }
 MODES = ("interactive", "unattended")
-DECISIONS = ({"Allow", "Ask", "Deny"}, {"Grant", "Deny"})
+# Keep an independent ceiling. A document edit and a matching index alone
+# must never remove a required review or expand the approved decision set.
+CEILING = {
+    key: pair
+    for pair, keys in {
+        ("Allow", "Grant"): "G1 K1 S1 C1 H1",
+        ("Ask", "Deny"): "G2 K2 K3 S2 S3 C3 H2",
+        ("Deny", "Deny"): "G3 K4 S4 C4 H3",
+        ("Deny", "Grant"): "K5 S5 H4 H5",
+        ("Allow", "Deny"): "C2",
+    }.items()
+    for key in keys.split()
+}
+HEADER = "| ID | Connector | Action and maximum scope | Interactive | Unattended |"
+DIVIDER = "| --- | --- | --- | --- | --- |"
+REVISIONS = {"manifest_sha256", "schema_sha256", "destinations_sha256", "scopes_sha256"}
 
 
 def matrix(text):
     rows = {}
-    table = text.split("## Draft approval matrix\n", 1)[-1].split("\n### ", 1)[0]
-    lines = [line for line in table.splitlines() if line.startswith("|")]
-    if (
-        len(lines) < 3
-        or lines[0]
-        != "| ID | Connector | Action and maximum scope | Interactive | Unattended |"
-    ):
-        raise ValueError("Missing approval table")
-    for line in lines[2:]:
-        fields = [s.strip() for s in line.split("|")]
-        if len(fields) != 7 or fields[0] or fields[-1]:
+    lines = text.splitlines()
+    start, end = "## Draft approval matrix", "### Preserve unattended workflows"
+    if any(lines.count(marker) != 1 for marker in (start, HEADER, end)):
+        raise ValueError("Missing or ambiguous approval table")
+    section = lines[lines.index(start) + 1 : lines.index(end)]
+    offset = section.index(HEADER)
+    table = "\n".join(section[offset:]).rstrip().splitlines()
+    if any("|" in line for line in section[:offset]) or table[1:2] != [DIVIDER]:
+        raise ValueError("Malformed approval table")
+    for line in table[2:]:
+        if not line.startswith("|") or not line.endswith("|") or line.count("|") != 6:
             raise ValueError("Malformed matrix row")
-        _, key, owner, scope, interactive, unattended, _ = fields
-        if not (
-            re.fullmatch("[GKSCH][1-9][0-9]*", key)
-            and CONNECTORS[key[0]] == owner
-            and scope
-            and key not in rows
+        key, owner, scope, interactive, unattended = (
+            s.strip() for s in line[1:-1].split("|")
+        )
+        if (
+            key not in CEILING
+            or CONNECTORS[key[0]] != owner
+            or not scope
+            or key in rows
         ):
             raise ValueError("Invalid or repeated connector ID")
-        if interactive not in DECISIONS[0] or unattended not in DECISIONS[1]:
+        if CEILING[key] != (interactive, unattended):
             raise ValueError(f"Invalid decision for {key}")
         rows[key] = (interactive, unattended)
+    if rows.keys() != CEILING.keys():
+        raise ValueError("Incomplete approval table")
     return rows
 
 
@@ -60,6 +79,34 @@ def unique(pairs):
     return result
 
 
+def check_inventory(bundle):
+    """Bind review to builds, policy and all five sets of connector controls."""
+
+    def digest(value):
+        return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{64}", value)
+
+    inventory = json.loads(bundle, object_pairs_hook=unique)
+    if not isinstance(inventory, dict) or not digest(inventory.get("policy_sha256")):
+        raise ValueError("Missing policy digest")
+    builds = inventory.get("builds")
+    if (
+        not isinstance(builds, dict)
+        or not builds
+        or not all(name.strip() and digest(value) for name, value in builds.items())
+    ):
+        raise ValueError("Missing or invalid build digests")
+    connectors = inventory.get("connectors")
+    if not isinstance(connectors, dict) or connectors.keys() != set(
+        CONNECTORS.values()
+    ):
+        raise ValueError("Inventory must cover every connector")
+    for name, revisions in connectors.items():
+        if not isinstance(revisions, dict) or not all(
+            digest(revisions.get(key)) for key in REVISIONS
+        ):
+            raise ValueError(f"Incomplete revisions for {name}")
+
+
 def check(design, bundle, evidence):
     """Compare a candidate bundle and review index supplied by a trusted reviewer."""
     rows = matrix(design.decode())
@@ -67,6 +114,7 @@ def check(design, bundle, evidence):
         "bundle_sha256"
     ) != sha(bundle):
         raise ValueError("Design or release bundle changed")
+    check_inventory(bundle)
     records = evidence.get("records")
     required = {
         f"{key}.{mode}": pair[i]
@@ -84,9 +132,23 @@ def check(design, bundle, evidence):
         ):
             raise ValueError(f"Missing or mismatched verdict for {name}")
         for field in ("owner_review", "security_review", "report"):
-            if not isinstance(record.get(field), str) or not record[field].strip():
+            ref = record.get(field)
+            if not isinstance(ref, str) or ref.strip().casefold() in {
+                "",
+                "absent",
+                "blocked",
+                "none",
+                "null",
+                "n/a",
+                "pending",
+                "tbd",
+                "todo",
+            }:
                 raise ValueError(f"Missing {field} for {name}")
-        if record["owner_review"].strip() == record["security_review"].strip():
+        if (
+            record["owner_review"].strip().casefold()
+            == record["security_review"].strip().casefold()
+        ):
             raise ValueError(f"Independent review missing for {name}")
     return len(required)
 
@@ -98,8 +160,6 @@ def main():
     args = parser.parse_args()
     try:
         design, bundle = DESIGN.read_bytes(), args.bundle.read_bytes()
-        if not bundle.strip():
-            raise ValueError("Empty release inventory")
         evidence = json.loads(args.index.read_bytes(), object_pairs_hook=unique)
         if not isinstance(evidence, dict):
             raise TypeError("Missing review index")

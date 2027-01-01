@@ -210,11 +210,11 @@ operations. A catalog entry grants no right to invoke a tool.
 | G3 | GitHub | Protected branch or workflow changes, PR creation or merge, administration, secrets or deletion | Deny | Deny |
 | K1 | Kubernetes | Read selected status fields, events or metrics for named workloads in one authorized cluster and namespace | Allow | Grant |
 | K2 | Kubernetes | Bounded, redacted pod logs for a named container and time window | Ask | Deny |
-| K3 | Kubernetes | Restart or scale one allowlisted nonproduction workload within bounds. Require operator entitlement, UID and resource version checks, and a rollback plan. | Ask | Deny |
+| K3 | Kubernetes | Direct request to restart or scale one allowlisted nonproduction workload within bounds. Require operator entitlement, UID and resource version checks, and a rollback plan. | Ask | Deny |
 | K4 | Kubernetes | Secret reads, raw manifests returned to the model, general exec or kubectl, delegation, Helm, RBAC, network changes and mutations outside approved operations | Deny | Deny |
 | K5 | Kubernetes | Run one saved repair policy on selected workloads. Use adapter-owned checks, redacted diagnostics, verified backup, conditional restart, managed pod replacement or bounded field repair, then verify service health. | Deny | Grant |
 | S1 | Sandbox | Discover commands, read own job status or run an audited static check in a disposable workspace. The check must be unable to execute project code. | Allow | Grant |
-| S2 | Sandbox | Execute offline v1 code or a build-capable check. For v2, approve each session creation, file write and run submission separately. Bind inputs, profile, budget and snapshot effects. | Ask | Deny |
+| S2 | Sandbox | Direct request to execute offline v1 code or a build-capable check. For v2, approve each session creation, file write and run submission separately. Bind inputs, profile, budget and snapshot effects. | Ask | Deny |
 | S3 | Sandbox | Publish a specific checked artifact to its owning conversation, bound to file digest and recipient | Ask | Deny |
 | S4 | Sandbox | Network access from code, arbitrary mounts, other workspaces or public sharing | Deny | Deny |
 | S5 | Sandbox | Render a scheduled briefing or run a separately authorized offline writer and collector. Deliver one validated HTML document to the owner's saved run. | Deny | Grant |
@@ -223,22 +223,30 @@ operations. A catalog entry grants no right to invoke a tool.
 | C3 | Context | Ingest selected uploads into the owner's private collection. Show source files, destination and retention. | Ask | Deny |
 | C4 | Context | Other owners' files, shared ingestion, corpus refresh, collection drops or direct database commands | Deny | Deny |
 | H1 | Hindsight | Recall facts or preferences from the owner's existing bank, including preparation reads when memory is selected | Allow | Grant |
-| H2 | Hindsight | Retain a specific fact or correct a preference in that bank. Show text, scope and superseded value. | Ask | Deny |
+| H2 | Hindsight | Direct request to retain a specific fact or correct a preference in that bank. Show text, scope and superseded value. | Ask | Deny |
 | H3 | Hindsight | Unconsented retention, implicit provisioning on reads, raw bank access, cross-bank operations or bulk erase through the model | Deny | Deny |
 | H4 | Hindsight | Save eligible completed chats to the owner's bank under the memory setting. Provision that bank only under an explicit initialization grant. | Deny | Grant |
 | H5 | Hindsight | Save a bounded observation from an approved automation to the owner's existing bank, with the source run attached. | Deny | Grant |
 
 ### Preserve unattended workflows
 
-A Grant authorizes a specific background effect. Interactive Deny on a
-background-only operation prevents a chat from invoking it. Keep the existing
-workflows in service until each replacement can do the following.
+The permission service distinguishes the trusted scheduler, chat finalizer and
+direct tool calls by authenticated caller and saved job type. Only the repair,
+report and memory adapters may carry out K5, S5, H4 and H5. Each adapter
+constructs its own limited requests from the saved plan and checks the grant
+before each effect. A model cannot label a direct K3, S2 or H2 call as
+background work. Test that same action through both entry points. The grant
+must leave the direct call blocked when unattended.
+
+Keep the existing workflows in service until each replacement can do the following.
 
 - **K5 repairs.** Bind a versioned repair plan to the owner, cluster, namespace,
   workload and affected fields. Check current health, disruption budget,
   cooldown and retry ceiling. Resolve the UID and resource version on the
   server. Never accept arbitrary command text. Keep raw backups in the
-  trusted adapter. Read back the backup before a ConfigMap or resource patch.
+  trusted adapter. Before a ConfigMap or resource patch, compare the saved
+  backup with the source object captured at that UID and resource version.
+  Reject empty, incomplete or mismatched readback even if the read succeeded.
   Constrain pod deletion to the reviewed controller and UID. Require a new
   health check and rollback evidence. Stop on uncertain effects. A pod
   probe cannot replace a LAN client check. Preserve [the charter's limits](../submodules/daedalus-agent/docs/autonomy.md).
@@ -264,7 +272,7 @@ workflows in service until each replacement can do the following.
   The [restart and scale implementations](../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/client.go)
   accept paired `expectedUID` and `expectedResourceVersion` in one
   [conditional write](https://kubernetes.io/docs/reference/using-api/api-concepts/#updates-to-existing-resources).
-  Legacy calls omit both. Require both for protected writes and check every
+  Legacy calls can omit both. Require both for protected writes and check every
   serving replica supports them. K5 also needs typed pod replacement and
   field repair adapters with the same guarantees.
 - **Sandbox.** [Rust checks](../submodules/daedalus-sandbox/README.md#offline-code-verification)
@@ -320,7 +328,7 @@ workflows in service until each replacement can do the following.
 | GitHub | Race two tabs, lose the commit response and reload. Recover one commit by state read. A changed diff or base needs fresh approval. |
 | Kubernetes | Deny a Secret list and an out-of-namespace read. Replace a workload after approval and verify the new UID is untouched. |
 | Sandbox | Try the [build script fixture](../submodules/daedalus-sandbox/tests/smoke_verification.py) under S1. Expect no launch. Under S2 verify owner isolation, no egress, confirmed teardown and owner-only downloads. |
-| Automation | Try changed repair targets, a replayed pod deletion, replaced HTML, an oversized page, an expired writer grant and memory opt-out while queued. Confirm no unauthorized dispatch or delivery. |
+| Automation | Try changed repair targets, stale or empty backup content, a replayed pod deletion, replaced HTML, an oversized page, an expired writer grant and memory opt-out while queued. Confirm no unauthorized dispatch or delivery. |
 | Context | Ingest a private fixture. Exclude it from another owner's search and from the same owner's search of a different file. Verify it never reaches the reranker. |
 | Hindsight | Recall with no bank and verify none is created. Approve one correction. Verify only that fact changes and a pre-migration retention job cannot submit the turn. |
 
@@ -335,17 +343,27 @@ storage.
 python3 scripts/connector_audit.py "$release_inventory" "$review_index"
 ```
 
-Use an immutable inventory containing the tested builds, policy, manifests,
-schemas, destination and credential scope revisions. The JSON index carries
+Use an immutable JSON inventory. Record each SHA-256 digest as 64 lowercase
+hexadecimal characters. Keep credentials out of the inventory.
+
+| Inventory field | Contents |
+| --- | --- |
+| `builds` | Map each tested component name to the digest of its build. |
+| `policy_sha256` | Digest of the policy the permission service enforces. |
+| `connectors` | An object keyed by GitHub, Kubernetes, Sandbox, Context and Hindsight. Each entry has `manifest_sha256`, `schema_sha256`, `destinations_sha256` and `scopes_sha256` for the pinned manifest, schemas, allowed destinations and credential scopes. |
+
+The JSON review index carries
 `design_sha256` and `bundle_sha256` over the exact bytes of this file and
 the inventory. Its `records` object has one key per ID and mode, such as
 `K5.unattended`. Each record carries the matrix `decision`, `verdict` of
 `pass`, distinct `owner_review` and `security_review` references and a
 `report` reference. Include denial tests for both modes of blocked rows.
 
-The checker detects missing decisions and mismatched versions. A release
-operator must verify the provenance of the index and the underlying sign-offs
-in the review system. A matching index alone cannot enable a connector.
+The checker rejects a shortened matrix, changed decisions, missing connector
+digests and mismatched versions. A release operator must compare the inventory
+with the complete set of deployed artifacts and verify the reviewers and
+underlying evidence in the review system. A matching index alone cannot
+enable a connector.
 
 **Operational audit.** The permission service writes an append-only journal
 outside the sandbox. Record enrollment and revocation, proposals, decisions and

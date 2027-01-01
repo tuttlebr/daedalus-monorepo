@@ -10,7 +10,23 @@ class ConnectorAudit(unittest.TestCase):
     def setUp(self):
         self.design = audit.DESIGN.read_bytes()
         self.rows = audit.matrix(self.design.decode())
-        self.bundle = b"synthetic release inventory"
+        self.inventory = {
+            "builds": {"worker": audit.sha(b"synthetic build")},
+            "policy_sha256": audit.sha(b"synthetic policy"),
+            "connectors": {
+                name: {
+                    key: audit.sha(f"{name}/{key}".encode())
+                    for key in (
+                        "manifest_sha256",
+                        "schema_sha256",
+                        "destinations_sha256",
+                        "scopes_sha256",
+                    )
+                }
+                for name in ("GitHub", "Kubernetes", "Sandbox", "Context", "Hindsight")
+            },
+        }
+        self.bundle = json.dumps(self.inventory).encode()
         self.index = {
             "design_sha256": audit.sha(self.design),
             "bundle_sha256": audit.sha(self.bundle),
@@ -49,6 +65,66 @@ class ConnectorAudit(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit.check(doc, bundle, self.index)
 
+    def test_cannot_shrink_the_review_by_editing_the_table_and_index_together(self):
+        def omit(prefix):
+            return b"\n".join(
+                line for line in self.design.splitlines() if not line.startswith(prefix)
+            )
+
+        for doc, removed in (
+            (omit(b"| S"), "S"),
+            (self.design.replace(b"\n| H4 |", b"\n | H4 |"), "H4"),
+            (self.design.replace(audit.DIVIDER.encode(), b""), "G1"),
+            (self.design.replace(b"## Draft approval matrix", b"## Other"), ""),
+            (self.design + b"\n## Draft approval matrix\n", ""),
+        ):
+            records = {
+                key: record
+                for key, record in self.index["records"].items()
+                if not removed or not key.startswith(removed)
+            }
+            evidence = dict(self.index, design_sha256=audit.sha(doc), records=records)
+            with self.assertRaises(ValueError):
+                audit.check(doc, self.bundle, evidence)
+
+    def test_cannot_expand_unattended_grants_with_a_matching_index(self):
+        doc = self.design.replace(b"| Ask | Deny |", b"| Ask | Grant |", 1)
+        self.index["design_sha256"] = audit.sha(doc)
+        self.index["records"]["G2.unattended"]["decision"] = "Grant"
+        with self.assertRaises(ValueError):
+            audit.check(doc, self.bundle, self.index)
+
+    def test_reject_incomplete_inventory_even_with_matching_hash(self):
+        def reject(bundle):
+            self.index["bundle_sha256"] = audit.sha(bundle)
+            with self.assertRaises(ValueError):
+                audit.check(self.design, bundle, self.index)
+
+        for bundle in (
+            b"",
+            b"{}",
+            b"[]",
+            b"not JSON",
+            b'{"builds":{},' + self.bundle[1:],
+        ):
+            reject(bundle)
+        for field, bad in [
+            ("policy_sha256", "absent"),
+            ("builds", {}),
+            ("builds", {"worker": "latest"}),
+            ("connectors", None),
+        ]:
+            reject(json.dumps({**self.inventory, field: bad}).encode())
+        connectors = self.inventory["connectors"]
+        for name in list(connectors):
+            revisions = connectors.pop(name)
+            reject(json.dumps(self.inventory).encode())
+            connectors[name] = revisions
+            for key in revisions:
+                value, revisions[key] = revisions[key], "TBD"
+                reject(json.dumps(self.inventory).encode())
+                revisions[key] = value
+
     def test_reject_omissions_and_unresolved_findings_in_either_mode(self):
         records = self.index["records"]
         for key in list(records):
@@ -59,7 +135,9 @@ class ConnectorAudit(unittest.TestCase):
                 ("verdict", "blocked"),
                 ("decision", "unknown"),
                 ("security_review", "service"),
+                ("security_review", " Service "),
                 ("report", ""),
+                ("report", " TODO "),
             ]:
                 records[key] = {**record, field: bad}
                 with self.assertRaises(ValueError):
