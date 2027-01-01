@@ -185,8 +185,12 @@ validates proposals and binds approval prompts and scheduled HTML delivery to
 its own tool results. New exact MCP approvals carry the original conversation,
 job and intent IDs. Kubernetes restart and scale accept optional UID and
 resource version preconditions. Existing automated repairs, HTML delivery and
-chat memory use the existing service policies. The [proposed connector matrix](service-connections.md#draft-approval-matrix)
-has no dispatch authority.
+chat memory use the existing service policies.
+
+**Source only.** The [permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
+enforces the [connector matrix](service-connections.md#draft-approval-matrix)
+for a separate set of clients. The cluster has no signed release, authority
+socket or migrated queue. Enabling OpenShell alone does not select this path.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
 Each command, preview and startup check opens a fresh TLS channel. This lets

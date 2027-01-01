@@ -103,7 +103,7 @@ up GPU retrieval services or a sandbox to develop the chat loop.
 | Durable memory and bank-scoped access | [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md) |
 | Local serving, GPU recipes or worker configuration | [Dynamo development](https://github.com/tuttlebr/daedalus-dynamo/blob/main/README.md) |
 | Connections between services or a complete task flow | [Service integration](docs/service-integration.md) |
-| OpenShell isolation and proposed connector permissions | [Service connection design and draft approval matrix](docs/service-connections.md) |
+| OpenShell isolation and the gated connector policy | [Service connection design and draft approval matrix](docs/service-connections.md) |
 
 Check the owner's `AGENTS.md` before editing a submodule. Keep shared integration
 guidance in the parent repository.

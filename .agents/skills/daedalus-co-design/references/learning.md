@@ -2210,6 +2210,16 @@ the built image when packaging changes.
 For a generated orphan, remove the write step and rerun the exporter in
 an empty output directory so stale files cannot mask a missing input.
 
+## L095. Check deferred writes against the original consent window
+
+Exercise the time between finalizing a turn and first picking it up. A
+worker can encounter a valid grant issued after the turn was completed.
+Use the finalization time from the trusted journal and reject older turns.
+Then revoke and reissue an equivalent grant between proposal and dispatch,
+and again before receipt recovery. A matching rule name alone must never
+restore a previous grant. Check the actual outbound count and saved ticket
+under concurrent claims and after restart.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and

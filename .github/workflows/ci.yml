@@ -34,6 +34,10 @@ jobs:
           git submodule update --init -- submodules/daedalus-agent \
             submodules/daedalus-context submodules/daedalus-dynamo \
             submodules/daedalus-switchyard
+      - name: Compare the pinned Agent policy with the full approval table
+        env:
+          PYTHONPATH: submodules/daedalus-agent
+        run: python scripts/check_connector_policy.py
       - run: python -m pip install -r requirements-dev.txt
       - name: Check integration contracts and evaluation tools
         run: |

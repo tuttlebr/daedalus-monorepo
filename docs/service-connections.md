@@ -1,13 +1,13 @@
 # Service connections for an isolated Agent
 
-**OpenShell isolation · Proposed connector policy · Audit pending**
+**OpenShell isolation · Connector policy implemented · Audit pending**
 
 Choose **custom API connectors** for Daedalus. Run the model loop in a
 fresh offline OpenShell sandbox dedicated to one user's run. The loop proposes actions. An independent
 permission service decides whether each action may run. A trusted adapter
 supplies credentials only when sending an authorized request.
 
-**Release gate.** Keep the proposed path off until the [matrix](#draft-approval-matrix)
+**Release gate.** Keep the new path off until the [matrix](#draft-approval-matrix)
 passes the [audit](#audit-and-release-evidence) for all five connectors.
 The gate covers discovery, reads, credential enrollment, live shadow traffic
 and canaries. An operator's rollout approval cannot substitute for the audit.
@@ -58,6 +58,35 @@ configured for automatic execution.
 | [Sandbox](../submodules/daedalus-sandbox/ARCHITECTURE.md#command-and-agent-workers) | V1 uses a shared bearer and a host-derived workspace. V2 uses signed owner, conversation and profile grants. Command launch, artifact delivery and live browsing have separate checks. |
 | [Context](service-integration.md#curated-search) | The Agent queries embeddings, Milvus and reranking directly. Agent-owned private uploads can share these services and NV-Ingest with curated collections. A search grant must not authorize ingestion or refresh. |
 | [Hindsight](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md#backend-adapter-contract) | The Agent derives a bank from the authenticated account and uses a service key. Preparation reads, explicit memory tools and [queued retention after chat](../submodules/daedalus-agent/docs/architecture.md#request-path) all need coverage. Bank initialization can write during an apparent read. |
+
+## Implemented policy and remaining deployment work
+
+The [Agent permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
+implements the decision matrix in [code](../submodules/daedalus-agent/connectors/policy.py).
+It verifies the signed release before opening its socket. It authenticates the
+caller, resolves the resource from a reviewed binding, and checks the current
+connection and grant at dispatch. An owner can preview, approve or reject a
+stored request using a separate local client. The existing browser approval
+cards handle only the existing MCP path.
+
+The [OpenShell host](../submodules/daedalus-agent/builder/runtime/src/worker/connectors.rs)
+can advertise only the authorized catalog. The [scheduler](../submodules/daedalus-agent/builder/autonomous_agent/src/autonomous_agent/connector_jobs.py)
+runs saved plans under distinct caller identities. The [chat finalizer](../submodules/daedalus-agent/frontend/server/chat/retentionAuthority.ts)
+submits eligible turns to an existing memory bank. The new clients fail
+closed when a required permission or service is unavailable.
+
+The adapters implement a subset of the effects allowed by each row.
+GitHub writes require an existing linked fork. Kubernetes supports bounded
+scale and a guarded CPU request repair. Reports support a verified HTML
+document in saved run history. Context search and ingestion and remote
+artifact delivery require reviewed receivers. Unsupported operations are
+denied. Follow the [operator guide](../submodules/daedalus-agent/docs/connector-permissions.md)
+for the exact operations, dependencies and verification procedure.
+
+The target architecture below also requires workload isolation, migration
+checks in every queue consumer, owner-facing approval controls and destination
+enforcement at the inference gateway. The site chart still runs the existing
+integrations. A source build cannot attest to those deployment controls.
 
 ## Proposed trust boundary
 
@@ -185,7 +214,7 @@ target, stop. Direct inference clients acquire no connector rights.
 
 ## Draft approval matrix
 
-Every row is **unaudited and disabled for the proposed path**. These are
+Every row is **pending audit and disabled on the new path**. These are
 upper bounds after release. Apply them to the actual effect, including
 implicit work and each step of a compound call. Deny anything unlisted,
 ambiguous, outside the owner's scope or missing a required check.
@@ -264,7 +293,7 @@ Keep the existing workflows in service until each replacement can do the followi
   records before cutover. Existing memory and saved chats remain accessible.
   A chat preference grants no scheduled writer access.
 
-### Where current adapters fall short
+### Checks before replacing current integrations
 
 - **GitHub.** G2 requires the provider to enforce the approved base revision
   for a commit. Block a method that can only check the branch before sending.
@@ -334,7 +363,10 @@ Keep the existing workflows in service until each replacement can do the followi
 
 ### Check review coverage
 
-CI checks the decision ceiling for every row with synthetic fixtures.
+Monorepo CI compares the complete table with the policy in the pinned
+Agent. [Agent tests](../submodules/daedalus-agent/connector_tests/test_dispatch.py)
+exercise both modes through the authority, store and typed adapters with
+synthetic peers. These checks cannot supply the independent audit.
 Before a release, run the [offline checker](../scripts/connector_audit.py)
 with the candidate inventory and the approved review index from private
 storage.
@@ -363,7 +395,10 @@ The checker rejects a shortened matrix, changed decisions, missing connector
 digests and mismatched versions. A release operator must compare the inventory
 with the complete set of deployed artifacts and verify the reviewers and
 underlying evidence in the review system. A matching index alone cannot
-enable a connector.
+enable a connector. The authority also requires an unexpired review signed
+by all five service owners and the security reviewer, with independently
+provisioned public keys. It recomputes the inventory at startup and before
+outbound operations. See [release inputs](../submodules/daedalus-agent/docs/connector-permissions.md#prepare-a-candidate-release).
 
 **Operational audit.** The permission service writes an append-only journal
 outside the sandbox. Record enrollment and revocation, proposals, decisions and

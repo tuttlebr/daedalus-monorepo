@@ -5,9 +5,10 @@ chat keeps the loop in the Rust backend. In both modes the backend streams
 model requests through Switchyard and calls authorized tools directly. This guide describes the source contract. See
 the [cluster map](cluster-architecture.md) for the last verified deployment.
 
-The [service connection proposal](service-connections.md) describes how
-to separate credential storage and authorization from the current host. Its [draft approval matrix](service-connections.md#draft-approval-matrix)
-awaits audit and changes no current permissions.
+The [connector policy](service-connections.md) has a separate
+[permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
+and isolated clients for chat, schedules and retention. This path is disabled
+pending audit. The service calls below describe the existing path.
 
 ## Follow a tool-backed answer
 
