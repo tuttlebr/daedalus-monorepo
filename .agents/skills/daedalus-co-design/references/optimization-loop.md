@@ -104,6 +104,13 @@ consuming the reserve. Remove only artifacts owned by the experiment.
 After pressure, check affected controllers, endpoints and ordinary LAN
 application paths even if the test namespace stayed healthy.
 
+When building from a Git archive, keep the enclosing workspace private and
+preserve the tracked file modes inside the build context. A restrictive
+extraction mask can make copied modules readable only by root. Before replacing
+a pod, run the image's startup imports or an equivalent offline check with
+networking disabled and the effective container UID and GID. Check for
+container security settings that override the pod or image defaults.
+
 Repeat the check **before the rollout** for every node eligible to run a
 replacement pod. A worker can move to the build host even after its image
 was pulled on the current worker. Compare kubelet's `configz` eviction
