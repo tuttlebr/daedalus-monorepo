@@ -1,12 +1,12 @@
 # Developing across Daedalus services
 
-The reference Kubernetes deployment and local chat run the Agent loop in
-the Rust backend. It streams model requests through Switchyard and calls
-authorized tools directly. This guide describes the source contract. See
+The Kubernetes site runs the loop in an offline OpenShell worker. Local
+chat keeps the loop in the Rust backend. In both modes the backend streams
+model requests through Switchyard and calls authorized tools directly. This guide describes the source contract. See
 the [cluster map](cluster-architecture.md) for the last verified deployment.
 
-The [service connection proposal](service-connections.md) describes per-user
-isolation. Its [draft approval matrix](service-connections.md#draft-approval-matrix)
+The [service connection proposal](service-connections.md) describes how
+to separate credential storage and authorization from the current host. Its [draft approval matrix](service-connections.md#draft-approval-matrix)
 awaits audit and changes no current permissions.
 
 ## Follow a tool-backed answer
@@ -15,12 +15,15 @@ awaits audit and changes no current permissions.
 sequenceDiagram
     participant UI as Frontend and stream worker
     participant Agent as Trusted Agent backend
+    participant Worker as OpenShell worker
     participant Gateway as Switchyard
     participant Judge as Decision service
     participant Model as Answering provider
     participant Tool as Context or Sandbox API
     UI->>Agent: Authenticated chat request (SSE)
     Agent->>Agent: Prepare memory, history and allowed tools
+    Agent->>Worker: Run instructions, history and filtered tools
+    Worker->>Agent: Request a model turn
     Agent->>Gateway: History and available tool schemas
     alt Blended automatic route
         Gateway->>Gateway: Evaluate recent history locally
@@ -31,23 +34,29 @@ sequenceDiagram
     Gateway->>Model: Request with selected target defaults
     Model-->>Gateway: Streamed response with tool call
     Gateway-->>Agent: Model stream
+    Agent-->>Worker: Model stream
+    Worker->>Agent: Proposed tool call
     Agent->>Agent: Check tool arguments, scope and approval
     Agent->>Tool: Validated, authorized tool call
     Tool-->>Agent: Result and source or execution metadata
+    Agent-->>Worker: Model-visible result
+    Worker->>Agent: Request continuation
     Agent->>Gateway: History including tool result
     Note over Agent,Gateway: The continuation carries the serving target
     Note over Gateway: Stage evaluates the result. A task classifier reuses the target.
     Gateway->>Model: Continue on the resulting target
     Model-->>Gateway: Streamed answer
     Gateway-->>Agent: Answer events
-    Agent-->>UI: Run events and completion
+    Agent-->>Worker: Answer events
+    Worker-->>Agent: Stream events and finish
+    Agent-->>UI: Complete after worker teardown
 ```
 
 The backend supplies credentials and checks approvals. One run can retrieve
 a document from Context, use the v1 API to run a program in an OpenShell
-sandbox and include both results in the next model call. A text-only reply
-requires no broker exchange. To measure overhead, time preparation, the
-Switchyard stream and delivery of the final event separately. Compare with a
+sandbox and include both results in the next model call. On this site,
+even a text reply requires worker launch and teardown. Measure preparation,
+broker startup, Switchyard streaming and verified teardown separately. Compare with a
 direct request using the same model, history, instructions and tool schemas.
 
 The frontend authenticates users, admits jobs and stores chat state in Redis.
@@ -450,7 +459,7 @@ Choose the API according to the work:
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
 
 OpenShell 0.1.14 runs general v1 commands and v2 experiments. The private
-broker launches command workers and optional isolated Agent workers. The exploration controller
+broker launches command workers and isolated Agent workers. The exploration controller
 launches durable jobs directly through the gateway.
 For a staged upgrade, install clients that accept both `bubblewrap` and
 `openshell` on v1 discovery before changing the executor. Preserve the v1

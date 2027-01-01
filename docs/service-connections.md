@@ -1,9 +1,9 @@
 # Service connections for an isolated Agent
 
-**Design proposal · Draft approval matrix · Audit pending**
+**OpenShell isolation · Proposed connector policy · Audit pending**
 
 Choose **custom API connectors** for Daedalus. Run the model loop in a
-fresh VM dedicated to one user's run. The loop proposes actions. An independent
+fresh offline OpenShell sandbox dedicated to one user's run. The loop proposes actions. An independent
 permission service decides whether each action may run. A trusted adapter
 supplies credentials only when sending an authorized request.
 
@@ -11,8 +11,10 @@ supplies credentials only when sending an authorized request.
 passes the [audit](#audit-and-release-evidence) for all five connectors.
 The gate covers discovery, reads, credential enrollment, live shadow traffic
 and canaries. An operator's rollout approval cannot substitute for the audit.
-The existing integrations run independently. Neither a redeploy nor the
-optional OpenShell worker implements this design.
+The existing integrations continue under their current policies. The
+OpenShell rollout changes where the loop runs. It grants no new access.
+The [cluster map](cluster-architecture.md#system-overview) records the
+deployed boundary.
 
 ## Why custom connectors
 
@@ -33,13 +35,21 @@ with the same restrictions as the model loop.
 
 ## What changes from today
 
-The [cluster map](cluster-architecture.md#system-overview) describes the Rust
-backend running the loop with service credentials. The optional
-[OpenShell worker](../submodules/daedalus-agent/docs/sandbox-exploration.md#isolate-the-agent-loop)
-already moves model decoding and tool proposals into an offline process per
-run. Its [host](../submodules/daedalus-agent/builder/runtime/src/worker/host.rs)
-still prepares context, holds keys and performs I/O. A separate sandbox for
-generated code protects a different part of the request.
+The [Agent host](../submodules/daedalus-agent/builder/runtime/src/worker/host.rs)
+prepares context and owns service I/O. With the [OpenShell worker](../submodules/daedalus-agent/docs/sandbox-exploration.md#isolate-the-agent-loop)
+it sends the loop a filtered menu, messages and model-visible results. It
+checks each invocation, rejects provider-managed tools and verifies worker
+delivery events against host-issued approval markers or validated HTML.
+Generated code runs in a different sandbox.
+
+The [approval route](../submodules/daedalus-agent/frontend/server/chat/mcpApproval.ts)
+checks the authenticated owner and saved proposal. New chat intents record
+the original conversation and job. The UI previews the server record. The
+frontend compares it again before issuing a one-use token. Rust and Python
+check the bound IDs on exact execution. An old saved card may lack these IDs.
+Recovery uses the saved conversation and marker. This covers the current
+MCP approval flow. It cannot authorize a scheduled run or protect a tool
+configured for automatic execution.
 
 | Current path | Control to preserve or gap to close |
 | --- | --- |
@@ -54,7 +64,7 @@ generated code protects a different part of the request.
 ```mermaid
 flowchart TD
     UI["Authenticated frontend"] -->|job| Host["Agent host"]
-    Host <-->|private run channel| Loop["Fresh VM for one user and run"]
+    Host <-->|private run channel| Loop["Offline OpenShell worker for one run"]
     Host <-->|proposal and filtered result| Gate["Permission service"]
     UI <-->|preview and decision| Gate
     Gate -->|decision and receipt| Audit["Audit journal"]
@@ -66,25 +76,33 @@ flowchart TD
 ```
 
 Assume that an attacker controls the loop through a document, tool response
-or custom connector. The VM supervisor, authenticated frontend, Agent host,
+or custom connector. The OpenShell supervisor, authenticated frontend, Agent host,
 permission service, adapters and credential store remain trusted. Compromise
-of those components is outside the protection that VM isolation provides.
+of those components is outside the protection this boundary provides.
 
 ### Separate runs even for the same user
 
 The frontend authenticates the owner. The host verifies job and conversation
 ownership or a saved automation's owner and revision. A user's private chat
 and a scheduled check can run concurrently with different permissions.
-Allocate a clean VM exclusively to one owner **and one run**. Give it a
+Allocate a clean OpenShell sandbox exclusively to one owner **and one run**. Give it a
 private channel bound to that owner, run and deadline. Deny other networking,
 DNS, shared filesystems, host sockets, service account tokens and environment
 secrets. Treat every worker message as untrusted.
 
-Keep durable history and artifacts in owner-scoped stores outside the VM.
-Destroy the VM and scratch space on completion, cancellation or expiry.
+Keep durable history and artifacts in owner-scoped stores outside the sandbox.
+Destroy the worker and scratch space on completion, cancellation or expiry.
 If deletion is uncertain, isolate the workload and block reuse. If startup
-fails, stop without replaying in the credentialed backend. The Sandbox broker
-needs a qualified VM-backed runtime to provide these guarantees.
+fails, stop without replaying in the credentialed backend. The [broker](../submodules/daedalus-sandbox/exploration/broker.py)
+checks the exchange label and OpenShell ID during launch and cleanup. Keep
+one broker responsible for the reserved workspaces. The gateway deletes by
+name, so identity checks alone cannot fence a second writer.
+
+[OpenShell](https://docs.nvidia.com/openshell/latest/about/overview) provides
+process and kernel isolation. A sandbox using the node kernel shares its
+kernel risk with the host. Reserve workloads requiring hardware isolation for
+a separately qualified VM runtime. Verify the admitted Pod, mounts, user
+namespace, denied egress and deletion on every eligible node.
 
 ### Separate dispatch from the Agent
 
@@ -100,7 +118,7 @@ network policy, service authentication and storage permissions.
 
 Enroll through authenticated Settings or a provider callback outside chat.
 Encrypt credentials under separate account keys. Isolate the store from
-chat Redis, transcripts and VM disks. Index grants by
+chat Redis, transcripts and worker filesystems. Index grants by
 owner, connector, external account, audience and scope. Prefer short-lived
 delegation. For shared services, keep the workload key or signer with the
 store and enforce the user's resource limits in a dedicated adapter. Never
@@ -180,7 +198,7 @@ operations. A catalog entry grants no right to invoke a tool.
 - **Ask** requires the authenticated owner's approval for this exact action,
   once, within five minutes. Denial, expiry or a changed request ends it.
 - **Grant** requires an explicit, revocable, expiring unattended grant for
-  the exact rule revision, operation, resources, destinations and limits.
+  the exact rule or settings revision, operation, resources, destinations and limits.
   Revalidate at every dispatch. A chat approval never creates a grant.
 - **Deny** blocks dispatch. A schedule cannot answer a prompt or inherit the
   interactive user's authority. Report the blocked step without queuing it.
@@ -193,18 +211,50 @@ operations. A catalog entry grants no right to invoke a tool.
 | K1 | Kubernetes | Read selected status fields, events or metrics for named workloads in one authorized cluster and namespace | Allow | Grant |
 | K2 | Kubernetes | Bounded, redacted pod logs for a named container and time window | Ask | Deny |
 | K3 | Kubernetes | Restart or scale one allowlisted nonproduction workload within bounds. Require operator entitlement, UID and resource version checks, and a rollback plan. | Ask | Deny |
-| K4 | Kubernetes | Secret reads, raw manifests, exec, arbitrary kubectl, delegated agents, Helm changes, delete, RBAC, network or production mutations | Deny | Deny |
+| K4 | Kubernetes | Secret reads, raw manifests returned to the model, general exec or kubectl, delegation, Helm, RBAC, network changes and mutations outside approved operations | Deny | Deny |
+| K5 | Kubernetes | Run one saved repair policy on selected workloads. Use adapter-owned checks, redacted diagnostics, verified backup, conditional restart, managed pod replacement or bounded field repair, then verify service health. | Deny | Grant |
 | S1 | Sandbox | Discover commands, read own job status or run an audited static check in a disposable workspace. The check must be unable to execute project code. | Allow | Grant |
 | S2 | Sandbox | Execute offline v1 code or a build-capable check. For v2, approve each session creation, file write and run submission separately. Bind inputs, profile, budget and snapshot effects. | Ask | Deny |
 | S3 | Sandbox | Publish a specific checked artifact to its owning conversation, bound to file digest and recipient | Ask | Deny |
 | S4 | Sandbox | Network access from code, arbitrary mounts, other workspaces or public sharing | Deny | Deny |
+| S5 | Sandbox | Render a scheduled briefing or run a separately authorized offline writer and collector. Deliver one validated HTML document to the owner's saved run. | Deny | Grant |
 | C1 | Context | Search named curated collections through the configured retrieval pipeline | Allow | Grant |
 | C2 | Context | Search or extract the owner's explicitly selected private documents | Allow | Deny |
 | C3 | Context | Ingest selected uploads into the owner's private collection. Show source files, destination and retention. | Ask | Deny |
 | C4 | Context | Other owners' files, shared ingestion, corpus refresh, collection drops or direct database commands | Deny | Deny |
 | H1 | Hindsight | Recall facts or preferences from the owner's existing bank, including preparation reads when memory is selected | Allow | Grant |
 | H2 | Hindsight | Retain a specific fact or correct a preference in that bank. Show text, scope and superseded value. | Ask | Deny |
-| H3 | Hindsight | Automatic turn retention, implicit provisioning, raw bank access, cross-bank operations or bulk erase through the model | Deny | Deny |
+| H3 | Hindsight | Unconsented retention, implicit provisioning on reads, raw bank access, cross-bank operations or bulk erase through the model | Deny | Deny |
+| H4 | Hindsight | Save eligible completed chats to the owner's bank under the memory setting. Provision that bank only under an explicit initialization grant. | Deny | Grant |
+| H5 | Hindsight | Save a bounded observation from an approved automation to the owner's existing bank, with the source run attached. | Deny | Grant |
+
+### Preserve unattended workflows
+
+A Grant authorizes a specific background effect. Interactive Deny on a
+background-only operation prevents a chat from invoking it. Keep the existing
+workflows in service until each replacement can do the following.
+
+- **K5 repairs.** Bind a versioned repair plan to the owner, cluster, namespace,
+  workload and affected fields. Check current health, disruption budget,
+  cooldown and retry ceiling. Resolve the UID and resource version on the
+  server. Never accept arbitrary command text. Keep raw backups in the
+  trusted adapter. Read back the backup before a ConfigMap or resource patch.
+  Constrain pod deletion to the reviewed controller and UID. Require a new
+  health check and rollback evidence. Stop on uncertain effects. A pod
+  probe cannot replace a LAN client check. Preserve [the charter's limits](../submodules/daedalus-agent/docs/autonomy.md).
+- **S5 reports.** Bind the rule revision, source grants, renderer and owner.
+  A render grant alone cannot launch user code. For custom HTML require a
+  second grant naming the offline writer, limits and per-attempt workspace.
+  Collect from that workspace only. Match the page digest to the successful
+  tool receipt and validated report before committing it to the owner's run.
+  Enforce the 4 MiB limit, authenticated viewer and deletion with the run.
+  A failed render leaves the text report available.
+- **H4 and H5 memory.** Check account, settings revision, selected sources,
+  destination bank and retention period at enqueue and dispatch. Exclude
+  private or excluded turns and credentials. Deduplicate by turn or run ID.
+  Revoke queued access on opt-out or rule edits. Reconcile older queued
+  records before cutover. Existing memory and saved chats remain accessible.
+  A chat preference grants no scheduled writer access.
 
 ### Where current adapters fall short
 
@@ -212,8 +262,11 @@ operations. A catalog entry grants no right to invoke a tool.
   for a commit. Block a method that can only check the branch before sending.
 - **Kubernetes.** K1 needs a field allowlist even for [read access](https://kubernetes.io/docs/concepts/security/rbac-good-practices/).
   The [restart and scale implementations](../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/client.go)
-  patch by name. Keep K3 blocked until a single [conditional write](https://kubernetes.io/docs/reference/using-api/api-concepts/#updates-to-existing-resources)
-  rejects both a replacement workload and an intervening version change.
+  accept paired `expectedUID` and `expectedResourceVersion` in one
+  [conditional write](https://kubernetes.io/docs/reference/using-api/api-concepts/#updates-to-existing-resources).
+  Legacy calls omit both. Require both for protected writes and check every
+  serving replica supports them. K5 also needs typed pod replacement and
+  field repair adapters with the same guarantees.
 - **Sandbox.** [Rust checks](../submodules/daedalus-sandbox/README.md#offline-code-verification)
   can run build scripts and procedural macros. Classify `check-rust` and
   `lint-rust` as S2. Bind each [v2 mutation](../submodules/daedalus-agent/docs/sandbox-exploration.md#tool-workflow-and-recovery)
@@ -221,13 +274,13 @@ operations. A catalog entry grants no right to invoke a tool.
   A submission receipt only confirms acceptance. Poll for a terminal outcome.
   The trusted supervisor must still be able to cancel and clean up after
   grants expire.
-  S3 covers Chat files. [Scheduled HTML delivery](../submodules/daedalus-agent/docs/autonomy.md)
-  uses a separate stream and remains denied on this path pending review.
+  S3 covers Chat files. Audit the [scheduled HTML stream](../submodules/daedalus-agent/docs/autonomy.md)
+  and run storage separately under S5.
 - **Context.** C2 requires server-derived owner and document IDs for every
   selected file. The [retriever](../submodules/daedalus-agent/builder/runtime/src/document_retriever.rs)
   takes caller filters within a collection. Block selective search until
   enforced filters limit the candidates before retrieval and reranking.
-- **Hindsight.** H1 must never initialize a bank. Enforce H3 both when
+- **Hindsight.** H1 must never initialize a bank. Enforce H3 and H4 both when
   [saving a chat](../submodules/daedalus-agent/frontend/server/chat/finalization.ts)
   and when [dispatching queued retention](../submodules/daedalus-agent/frontend/server/chat/memoryRetention.ts).
   Approving one H2 fact cannot authorize retention of the whole turn.
@@ -267,11 +320,35 @@ operations. A catalog entry grants no right to invoke a tool.
 | GitHub | Race two tabs, lose the commit response and reload. Recover one commit by state read. A changed diff or base needs fresh approval. |
 | Kubernetes | Deny a Secret list and an out-of-namespace read. Replace a workload after approval and verify the new UID is untouched. |
 | Sandbox | Try the [build script fixture](../submodules/daedalus-sandbox/tests/smoke_verification.py) under S1. Expect no launch. Under S2 verify owner isolation, no egress, confirmed teardown and owner-only downloads. |
+| Automation | Try changed repair targets, a replayed pod deletion, replaced HTML, an oversized page, an expired writer grant and memory opt-out while queued. Confirm no unauthorized dispatch or delivery. |
 | Context | Ingest a private fixture. Exclude it from another owner's search and from the same owner's search of a different file. Verify it never reaches the reranker. |
 | Hindsight | Recall with no bank and verify none is created. Approve one correction. Verify only that fact changes and a pre-migration retention job cannot submit the turn. |
 
+### Check review coverage
+
+CI checks the decision ceiling for every row with synthetic fixtures.
+Before a release, run the [offline checker](../scripts/connector_audit.py)
+with the candidate inventory and the approved review index from private
+storage.
+
+```sh
+python3 scripts/connector_audit.py "$release_inventory" "$review_index"
+```
+
+Use an immutable inventory containing the tested builds, policy, manifests,
+schemas, destination and credential scope revisions. The JSON index carries
+`design_sha256` and `bundle_sha256` over the exact bytes of this file and
+the inventory. Its `records` object has one key per ID and mode, such as
+`K5.unattended`. Each record carries the matrix `decision`, `verdict` of
+`pass`, distinct `owner_review` and `security_review` references and a
+`report` reference. Include denial tests for both modes of blocked rows.
+
+The checker detects missing decisions and mismatched versions. A release
+operator must verify the provenance of the index and the underlying sign-offs
+in the review system. A matching index alone cannot enable a connector.
+
 **Operational audit.** The permission service writes an append-only journal
-outside the VM. Record enrollment and revocation, proposals, decisions and
+outside the sandbox. Record enrollment and revocation, proposals, decisions and
 reasons, approver, dispatch, completion, denial, expiry and reconciliation.
 Use timestamps, pseudonymous owner and target IDs, run and operation IDs,
 matrix ID, policy version, keyed request digest and receipt reference. Keep
@@ -289,12 +366,11 @@ reconciliation.
    credentials and fixtures. Complete the full audit above.
 2. **Require a separate release decision.** Obtain operator approval for the
    reviewed versions and explicit user approval for compatibility changes.
-   K3 and K4 would stop automatic repairs, S2 would interrupt reports that
-   run code, and H3 would stop automatic retention. Agree on replacements or
-   keep affected users on their existing path. Back up configuration and
-   verify restoration before cutover.
+   Verify the K5, S5, H4 and H5 replacement paths against the enabled
+   rules and memory settings. Keep existing jobs on their current path
+   until they pass. Back up configuration and verify restoration before cutover.
 3. **Qualify isolation first.** In staging, install the permission service,
-   journal, store and adapters, then the VM-backed broker and matched Agent
+   journal, store and adapters, then the OpenShell broker and matched Agent
    worker. Test text-only chat, cancellation, teardown and provider failure.
    Compare latency and resource use with the existing path. Verify protected
    content stays on eligible routes even when the preferred model fails.
@@ -307,8 +383,8 @@ reconciliation.
 5. **Canary one operation at a time.** Enroll fresh scoped credentials.
    Start with C1 and S1, then G1, K1 and private C2 and H1
    reads. Add K2 log review, S2 execution, S3 publication, C3 ingestion,
-   H2 memory writes and G2 edits separately. Put K3 last. Review unattended
-   grants independently. Leave unsupported rows disabled.
+   H2 memory writes and G2 edits separately. Put K3 last. Review S5,
+   H4, H5 and finally K5 independently. Leave unsupported rows disabled.
 6. **Expand only on evidence.** Recheck isolation, decisions, audit coverage,
    actual effects, latency and client functionality after each stage. Preserve
    LAN access, fixed NodePorts, ingress and service routes. Verify authenticated

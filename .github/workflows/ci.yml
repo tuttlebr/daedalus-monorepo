@@ -25,6 +25,8 @@ jobs:
           python-version: "3.12"
       - name: Test submodule pulls and fast-forward checks
         run: scripts/test-sync-main.sh
+      - name: Check connector matrix and offline review coverage
+        run: python -m unittest discover -s scripts -p test_connector_audit.py
       - name: Fetch public components at their pinned commits
         env:
           GIT_TERMINAL_PROMPT: "0"

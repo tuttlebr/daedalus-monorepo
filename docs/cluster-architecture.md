@@ -1,7 +1,8 @@
 # Daedalus on Kubernetes
 
-The Rust backend runs the Agent loop, authorizes tools and sends requests through
-Switchyard's Responses API. The blended profile starts automatic requests on
+Each Agent run uses an offline OpenShell worker for the model loop.
+The Rust backend authorizes tools and sends requests through Switchyard's
+Responses API. The blended profile starts automatic requests on
 local Inkling. A retry or continuation can send the conversation and tool
 results to OpenRouter. Selecting `low` in Chat uses Switchyard's local
 `daedalus/low` alias. Scheduled work and memory processing have their own
@@ -31,7 +32,9 @@ flowchart TD
     agent -->|workspace files and commands| sandbox["v1 API · llm-sandbox"]
     sandbox -->|isolated execution| broker["Private worker broker · daedalus-exploration"]
     broker -->|fixed render-html| preview["Single-use offline WebKit Pod"]
-    broker -->|commands| shell["OpenShell 0.1.14 gateway"]
+    agent <-->|private run channel| broker
+    broker -->|commands and Agent workers| shell["OpenShell 0.1.14 gateway"]
+    shell --> loop["Offline Rust loop per run"]
     python -->|render or collect staged HTML, stage downloads| sandbox
     python -->|signed browser actions| browser["Firefox browser worker · llm-sandbox"]
     browser -->|HTTP and HTTPS via local proxy| public["Public websites and identity providers"]
@@ -170,11 +173,20 @@ controller restores the accepted snapshot into a fresh sandbox. It groups
 small files into bounded archives and transfers large files in ordered chunks.
 [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 
-The backend runs with `agentWorker.enabled: false`. The process that holds
-provider and service credentials also decodes model replies, checks tool
-scope and enforces approvals. A text reply can complete without an OpenShell
-worker. The optional [isolated model loop](service-integration.md#connect-execution-and-artifacts)
-requires a matching worker image and a private broker credential.
+The backend runs with `agentWorker.enabled: true`. The [isolated model loop](service-integration.md#connect-execution-and-artifacts)
+requires a matching worker image and a private broker credential. The broker
+authenticates the Agent profile and starts one offline process per run, including
+text replies. Workers use the node runtime with user namespaces. They share
+the host kernel. The broker checks worker identity and confirms teardown
+before the host releases the final stream frames.
+
+The backend retains provider and service credentials. It filters tool menus,
+validates proposals and binds approval prompts and scheduled HTML delivery to
+its own tool results. New exact MCP approvals carry the original conversation,
+job and intent IDs. Kubernetes restart and scale accept optional UID and
+resource version preconditions. Existing automated repairs, HTML delivery and
+chat memory use the existing service policies. The [proposed connector matrix](service-connections.md#draft-approval-matrix)
+has no dispatch authority.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
 A generated command gets its own OpenShell sandbox. Only a standalone `render-html`

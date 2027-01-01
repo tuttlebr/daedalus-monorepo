@@ -32,11 +32,11 @@ For the exact version in a checkout, read the same path under
 
 ## How a request runs on Kubernetes
 
-The Rust backend runs the model loop, holds credentials and checks permissions
-and approvals. It sends the conversation and available tools to Switchyard.
-When the model asks for a tool, the backend validates the request, calls the
-service and includes the result in the next turn. A text reply can finish
-without starting a sandbox.
+The site configuration runs each model loop in a fresh offline OpenShell
+worker. The trusted Rust backend holds credentials, streams model requests
+through Switchyard and checks permissions and approvals. It calls authorized
+tools and returns their results to the worker for the next turn. Generated
+code runs separately.
 
 ```mermaid
 flowchart TD
@@ -48,6 +48,8 @@ flowchart TD
     Switchyard -.->|classifier profiles only| Classifier[Decision service]
     Agent --> V1[v1 command API]
     V1 --> Broker[Private worker broker]
+    Agent <-->|run channel| Broker
+    Broker <-->|one run| Loop[Offline OpenShell Agent worker]
     Broker -->|generated code| Command[OpenShell command sandbox]
     Broker -->|standalone render-html| Preview[Single-use offline WebKit pod]
     Agent -->|signed grant| V2[v2 exploration API]
@@ -101,7 +103,7 @@ up GPU retrieval services or a sandbox to develop the chat loop.
 | Durable memory and bank-scoped access | [Hindsight integration](https://github.com/tuttlebr/daedalus-hindsight/blob/main/docs/daedalus-agent-integration.md) |
 | Local serving, GPU recipes or worker configuration | [Dynamo development](https://github.com/tuttlebr/daedalus-dynamo/blob/main/README.md) |
 | Connections between services or a complete task flow | [Service integration](docs/service-integration.md) |
-| Proposed per-user isolation and connector permissions | [Service connection design and draft approval matrix](docs/service-connections.md) |
+| OpenShell isolation and proposed connector permissions | [Service connection design and draft approval matrix](docs/service-connections.md) |
 
 Check the owner's `AGENTS.md` before editing a submodule. Keep shared integration
 guidance in the parent repository.
@@ -158,8 +160,8 @@ For the isolated Agent, build the backend and the
 from the same Agent revision. Follow the [worker rollout order](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-operations.md#worker-rollout-and-rollback).
 Qualify each node, pass the worker digest to the Sandbox deployment as
 `OPENSHELL_AGENT_IMAGE`, and verify the broker and both APIs before enabling
-`agentWorker.enabled`. The base chart, reference site and local chat setup
-run the loop in the backend by default.
+`agentWorker.enabled`. The reference site enables it. The base chart and
+local chat run the loop in the backend by default.
 
 From Agent, Switchyard, Sandbox or Context, `make deploy` builds and publishes
 the selected repository-owned images, then upgrades the existing Kubernetes
