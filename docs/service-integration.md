@@ -11,6 +11,10 @@ and isolated clients for chat, schedules and retention. The site images
 include those clients with their authority settings unset. The service calls
 below describe the active integrations.
 
+Before stopping a workload, [verify the signed release offline](../submodules/daedalus-agent/docs/connector-permissions.md#verify-before-stopping-a-workload)
+with the exact authority image planned for deployment. The check covers all
+44 decisions even when the first rollout uses one connector operation.
+
 ## Follow a tool-backed answer
 
 ```mermaid
