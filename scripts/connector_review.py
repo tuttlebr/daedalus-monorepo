@@ -1,5 +1,6 @@
 """Guide the release owner through an offline connector review."""
 
+import argparse
 import base64
 import getpass
 import json
@@ -14,7 +15,10 @@ from pathlib import Path
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 
 # Import the checked-out policy, even when launched outside the repository.
 SCRIPTS = Path(__file__).resolve().parent
@@ -23,7 +27,7 @@ sys.path[:0] = [str(SCRIPTS), str(SCRIPTS.parent / "submodules/daedalus-agent")]
 import connector_audit as audit
 from connectors.contract import Denied, decode
 from connectors.policy import ADAPTERS, classify
-from connectors.release import Release, inventory
+from connectors.release import Release, _owner_bytes, check_reviews, inventory
 
 
 def require(condition, message):
@@ -214,11 +218,117 @@ def show_group(service, group, scopes, results):
         print("Use y, n, Enter or q.")
 
 
-def review(work: Path):
+def renewal(work, snapshot, draft, trust, builds):
+    """Verify the historical evidence without treating it as a live release."""
+    bundle = work / "bundle"
+    require(
+        (bundle / "signatures.json").is_file(),
+        "Only signed candidates can be renewed. Resume the unsigned review instead.",
+    )
+    signed = (bundle / "review.json").read_bytes()
+    public = Ed25519PublicKey.from_public_bytes(_owner_bytes(trust, 32))
+    public.verify(_owner_bytes(bundle / "signatures.json", 64), signed)
+    previous = decode(signed)
+    check_reviews(
+        previous,
+        snapshot[bundle / "service-connections.md"],
+        snapshot[bundle / "inventory.json"],
+    )
+    require(
+        previous.get("report_sha256") == draft["report_sha256"],
+        "The signed review must cover this exact report.",
+    )
+    expires = previous["expires"]
+    require(
+        type(expires) is int
+        and 0 < expires < datetime.max.replace(tzinfo=UTC).timestamp(),
+        "Invalid expiry.",
+    )
+
+    # Copy only verified release inputs. Never walk the source directory.
+    for path in (work / "inputs/boundary.json", work / "authority/authority.ref"):
+        if path.exists():
+            require(path.is_file() and path.resolve() == path, "Use regular inputs.")
+            data = path.read_bytes()
+            if path.name == "boundary.json":
+                matches = audit.sha(data) == builds["egress"]
+            else:
+                matches = re.fullmatch(
+                    r"[A-Za-z0-9._:/-]+@sha256:" + builds["authority_image"],
+                    data.decode().strip(),
+                )
+            require(matches, f"{path.name} does not match the signed builds.")
+            snapshot[path] = data
+
+    print(f"Signed expiry in UTC  {datetime.fromtimestamp(expires, UTC)}")
+    while True:
+        choice = (
+            input(
+                "Start a fresh review [Enter], keep all verified verdicts and edit "
+                "expiry only [e], or quit [q] > "
+            )
+            .strip()
+            .lower()
+        )
+        if choice in ("", "e", "q"):
+            break
+    if choice == "q":
+        return None
+    if choice == "e":
+        # Require the same evidence references and recorded owner assessments.
+        prior = resume(signed, draft)
+        draft["assessments"] = {}
+        for prefix, service in audit.CONNECTORS.items():
+            names = [name for name in draft["records"] if name.startswith(prefix)]
+            reviewed = datetime.fromisoformat(
+                prior["assessments"][service]["reviewed_utc"]
+            )
+            draft["assessments"][service] = {
+                "reviewed_utc": reviewed.isoformat(),
+                "verdict": "pass",
+                "records": names,
+            }
+            for name in names:
+                draft["records"][name].update(
+                    verdict="pass", owner_review=f"#/assessments/{service}"
+                )
+    target = Path(tempfile.mkdtemp(prefix="connector-owner-", dir=work.parent))
+    # Publish tests.md last so candidate discovery cannot pick a partial copy.
+    for path, data in sorted(
+        snapshot.items(), key=lambda item: item[0].name == "tests.md"
+    ):
+        copy = target / path.relative_to(work)
+        copy.parent.mkdir(mode=0o700, exist_ok=True)
+        write_new(copy, data)
+        copy.chmod(0o400)
+    print(f"New unsigned candidate  {target}")
+    return target
+
+
+def prompt_expiry():
+    while True:
+        value = input(
+            "Lifetime in days or expiry YYYY-MM-DD at 00:00 UTC "
+            "(Enter to save without signing) > "
+        ).strip()
+        if not value:
+            return None
+        try:
+            if re.fullmatch(r"[0-9]+", value):
+                expires = int(time.time()) + int(value) * 86400
+            else:
+                date = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
+                expires = int(date.timestamp())
+            if time.time() < expires < datetime.max.replace(tzinfo=UTC).timestamp():
+                return expires
+        except ValueError:
+            pass
+        print("Use a positive whole number of days or a future date.")
+
+
+def review(work: Path, *, renew=False):
     work = work.resolve()
     bundle = work / "bundle"
-    path = bundle / "review.json"
-    signatures = bundle / "signatures.json"
     trust = Path.home() / ".config/daedalus/connector-release/trust.json"
     report = work / "tests.md"
     snapshot = {
@@ -257,6 +367,15 @@ def review(work: Path):
         "Allow permits a scoped call. Ask requires approval. Grant requires a saved grant."
     )
     print("A passing Deny means no dispatch. This review does not grant a job access.")
+    if renew:
+        target = renewal(work, snapshot, draft, trust, builds)
+        if target is None:
+            return
+        snapshot = {target / p.relative_to(work): data for p, data in snapshot.items()}
+        work = target
+        bundle = work / "bundle"
+    path = bundle / "review.json"
+    signatures = bundle / "signatures.json"
     if signatures.exists():
         verified = Release(bundle, trust)
         signed = decode(path.read_bytes())
@@ -301,6 +420,7 @@ def review(work: Path):
                 Path(tmp.name).unlink(missing_ok=True)
         saved = data
 
+    expiry_only = renew and bool(draft.get("assessments"))
     assessments = draft.setdefault("assessments", {})
     save()
     print(f"Progress saves in {path}")
@@ -311,6 +431,8 @@ def review(work: Path):
             if cols[0] in audit.CEILING:
                 scopes[cols[0]] = cols[2]
     for prefix, service in audit.CONNECTORS.items():
+        if expiry_only:
+            break
         group = {
             name: item
             for name, item in draft["records"].items()
@@ -338,22 +460,10 @@ def review(work: Path):
             f"{blocked} decisions remain blocked. Run again to resume. Nothing signed."
         )
         return
-    while True:
-        days = input(
-            "Review lifetime in days (Enter to save without signing) > "
-        ).strip()
-        if not days:
-            return
-        if (
-            days.isascii()
-            and days.isdigit()
-            and 0
-            < int(days)
-            <= (datetime.max.replace(tzinfo=UTC).timestamp() - time.time()) // 86400
-        ):
-            break
-        print("Use a positive whole number of days.")
-    draft["expires"] = int(time.time()) + int(days) * 86400
+    expires = prompt_expiry()
+    if expires is None:
+        return
+    draft["expires"] = expires
     audit.check(design, raw, draft)
     save()
     print(
@@ -390,8 +500,12 @@ def review(work: Path):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--renew", action="store_true")
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
     try:
-        review(Path(sys.argv[1]))
+        review(args.directory, renew=args.renew)
     except (KeyboardInterrupt, EOFError):
         sys.exit("\nStopped. Run again to resume.")
     except (InvalidSignature, Denied, KeyError, TypeError, AttributeError):

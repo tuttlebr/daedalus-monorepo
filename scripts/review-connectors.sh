@@ -3,9 +3,16 @@
 set -euo pipefail
 umask 077
 here=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
-if [[ ${1-} == --help || ${1-} == -h || $# -gt 1 ]]; then
-    echo "Usage: $0 [candidate-directory]"
+options=()
+if [[ ${1-} == --renew ]]; then
+    options+=(--renew)
+    shift
+fi
+if [[ ${1-} == -* || $# -gt 1 ]]; then
+    echo "Usage: $0 [--renew] [candidate-directory]"
     echo "Review tests.md and bundle/ interactively. Run again to resume or verify."
+    echo "Use --renew to start a separate review or extend a signed release's expiry."
+    [[ ${1-} == --help || ${1-} == -h ]] || exit 2
     exit 0
 fi
 if [[ ! -t 0 || ! -t 1 ]]; then
@@ -33,4 +40,4 @@ else
     esac
 fi
 [[ -n ${work-} ]] || exit 1
-exec python3 -I -B "$here/connector_review.py" "$work"
+exec python3 -I -B "$here/connector_review.py" "${options[@]}" -- "$work"

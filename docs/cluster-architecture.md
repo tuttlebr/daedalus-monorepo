@@ -179,11 +179,13 @@ text replies. It confirms teardown before the host releases the final
 stream frames. The backend filters the tool menu and checks each proposal.
 MCP approvals carry the conversation, job and intent IDs.
 
-Automated repairs, scheduled HTML delivery and chat memory use the direct
-service integrations. The backend, scheduler and stream worker also package
-clients for the optional [permission service](../submodules/daedalus-agent/docs/connector-permissions.md).
-The [connector matrix](service-connections.md#draft-approval-matrix)
-applies to the separate connector deployment.
+Chat, automated repairs, scheduled HTML delivery and chat memory use the
+direct service integrations. The separate [K1 release](../submodules/daedalus-agent/helm/connector-k1/README.md)
+handles an [operator status read](service-integration.md#verify-a-connector-status-read)
+for the backend Deployment. The [permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
+checks the signed [connector matrix](service-connections.md#draft-approval-matrix),
+calls the Kubernetes API and saves a receipt in its persistent journal.
+The operator compares that receipt with the current Deployment status.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
 Each command, preview and startup check opens a fresh TLS channel. This lets

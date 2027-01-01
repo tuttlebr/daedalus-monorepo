@@ -20,9 +20,37 @@ Press Enter to keep a decision or `q` to resume later. After all groups pass,
 choose an expiry and type `SIGN` to sign and verify the file offline.
 Running the command again verifies an existing signature without replacing it.
 
+To revise a signed review, run `./scripts/review-connectors.sh --renew`.
+Select the original candidate. Press Enter to review the groups again, or
+type `e` to retain the verified verdicts and change only the expiry. Enter
+a lifetime in days or a date in `YYYY-MM-DD` format at midnight UTC. The
+script writes a separate candidate and prints its path. Sign the new
+review with `SIGN`. Deploying it is a separate step. Changes to bindings,
+policy or builds require new evidence.
+
 Before stopping a workload, [verify the signed release offline](../submodules/daedalus-agent/docs/connector-permissions.md#verify-before-stopping-a-workload)
 with the exact authority image planned for deployment. The check covers all
 44 decisions even when the first rollout uses one connector operation.
+
+## Verify a connector status read
+
+The [K1 chart](../submodules/daedalus-agent/helm/connector-k1/README.md) runs
+the permission service independently of the chat workflow. Use the
+[operator command](../scripts/connector_status.py) from a trusted terminal
+with access to the selected Kubernetes context. The private deployment
+directory contains the signed `bundle/`, plus separate `callers/host.token`
+and `callers/enrollment.token` files. Supply the trusted public key file
+separately. Keep the directory owner-only and each token file at mode 0600.
+
+```bash
+python3 -I -B scripts/connector_status.py "$work" --context "$context" --trust "$trust"
+```
+
+The command checks the target UID and release, enrolls a short-lived
+Pod-bound credential and submits one status request. It checks the receipt
+against the Deployment and disconnects. An unresolved `k1-ticket.json`
+changes the next invocation to receipt recovery only. Preserve the ticket
+and investigate the journal before attempting another read.
 
 ## Follow a tool-backed answer
 

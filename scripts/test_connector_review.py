@@ -3,16 +3,19 @@
 import io
 import os
 import tempfile
+import time
 import unittest
 from contextlib import redirect_stdout
+from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import patch
 
 import connector_audit as audit
 from connector_tests.test_dispatch import cases, exchanges
 from connector_tests.test_release import fixture, public_trust
-from connectors.contract import decode, encode
+from connectors.contract import Denied, decode, encode
 from connectors.release import Release, inventory, sha
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.serialization import load_pem_private_key
 
 
@@ -22,7 +25,7 @@ class ConnectorReview(unittest.TestCase):
         self.enterContext(patch.dict(os.environ, HOME=str(home)))
         os.environ.pop("XDG_CONFIG_HOME", None)
         os.environ.pop("XDG_STATE_HOME", None)
-        self.enterContext(redirect_stdout(io.StringIO()))
+        self.output = self.enterContext(redirect_stdout(io.StringIO()))
         self.password = self.enterContext(patch("getpass.getpass", side_effect=[]))
         self.keys = home / ".config/daedalus/connector-release"
         self.work = home / ".local/state/daedalus-co-design/connector-owner-test"
@@ -76,11 +79,121 @@ class ConnectorReview(unittest.TestCase):
         )
         self.report.write_text("\n".join(lines) + "\n")
 
-    def review(self, answers):
+    def review(self, answers, *, renew=False, work=None):
         import connector_review
 
         with patch("builtins.input", side_effect=answers):
-            connector_review.review(self.work)
+            connector_review.review(work or self.work, renew=renew)
+
+    def signed_source(self):
+        self.password.side_effect = ["temporary fixture passphrase"] * 2
+        self.review(["y"] * 5 + ["1", "SIGN", "yes"])
+
+    def siblings(self):
+        return set(self.work.parent.glob("connector-owner-*")) - {self.work}
+
+    def test_renewal_copies_only_release_inputs_and_resumes_separately(self):
+        self.signed_source()
+        for path, data in (
+            ("inputs/boundary.json", "egress"),
+            ("authority/authority.ref", f"registry.test/a@sha256:{self.digests[2]}\n"),
+            ("inputs/clients.json", "ignored"),
+            ("authority/owner.pem", "ignored"),
+            ("bundle/roles.json", "ignored"),
+        ):
+            file = self.work / path
+            file.parent.mkdir(exist_ok=True)
+            file.write_text(data)
+        before = {p: p.read_bytes() for p in self.work.rglob("*") if p.is_file()}
+        self.review(["", "q"], renew=True)
+        (new,) = self.siblings()
+        self.assertIn(str(new), self.output.getvalue())
+        self.assertIn("Signed expiry in UTC", self.output.getvalue())
+        expected = {
+            "bundle/service-connections.md",
+            "bundle/inventory.json",
+            "bundle/builds.json",
+            "bundle/bindings.json",
+            "tests.md",
+            "inputs/boundary.json",
+            "authority/authority.ref",
+        }
+        self.assertEqual(
+            {str(p.relative_to(new)) for p in new.rglob("*") if p.is_file()},
+            expected | {"bundle/review.json"},
+        )
+        for name in expected:
+            self.assertEqual((new / name).read_bytes(), before[self.work / name])
+            self.assertEqual((new / name).stat().st_mode & 0o777, 0o400)
+        index = new / "bundle/review.json"
+        draft = decode(index.read_bytes())
+        self.assertEqual(draft["expires"], 0)
+        self.assertEqual(draft["assessments"], {})
+        self.assertTrue(
+            all(
+                r["verdict"] == "blocked" and r["owner_review"] is None
+                for r in draft["records"].values()
+            )
+        )
+        self.review(["y", "q"], work=new)
+        self.assertEqual(set(decode(index.read_bytes())["assessments"]), {"GitHub"})
+        self.review(["", "q"], renew=True)
+        self.assertEqual(len(self.siblings()), 2)
+        for path, data in before.items():
+            self.assertEqual(path.read_bytes(), data)
+
+    def test_expired_review_can_be_extended_only_with_explicit_confirmation(self):
+        self.signed_source()
+        previous = decode(self.index.read_bytes())
+        now = previous["expires"] + 10
+        self.password.side_effect = ["temporary fixture passphrase"]
+        with patch.object(time, "time", return_value=now):
+            with self.assertRaises(Denied):
+                self.review([])
+            self.review(["e", "4", "SIGN"], renew=True)
+            (new,) = self.siblings()
+            self.review([], work=new)
+            current = decode((new / "bundle/review.json").read_bytes())
+            self.assertEqual(current["expires"], now + 4 * 86400)
+            self.assertEqual(current["assessments"], previous["assessments"])
+            self.assertEqual(current["records"], previous["records"])
+            with self.assertRaises(Denied):
+                self.review([])
+
+    def test_renew_rejects_unsigned_changed_or_unverified_sources(self):
+        self.review(["q"])
+        with self.assertRaisesRegex(ValueError, "Only signed"):
+            self.review([], renew=True)
+        self.signed_source()
+        self.review([])
+        self.review(["q"], renew=True)
+        for file in (self.index, self.report, self.bundle / "inventory.json"):
+            with self.subTest(file=file):
+                data = file.read_bytes()
+                file.write_bytes(data + b"\n")
+                with self.assertRaises((InvalidSignature, ValueError)):
+                    self.review([], renew=True)
+                file.write_bytes(data)
+        for name in ("inputs/boundary.json", "authority/authority.ref"):
+            file = self.work / name
+            file.parent.mkdir()
+            file.write_text("changed")
+            with self.assertRaises(ValueError):
+                self.review([], renew=True)
+            file.unlink()
+        self.assertFalse(self.siblings())
+
+    def test_renew_can_select_a_future_calendar_date_without_signing(self):
+        self.signed_source()
+        self.review(
+            ["e", "0", "2001-01-01", "2040-02-30", "2040-02-29", ""], renew=True
+        )
+        (new,) = self.siblings()
+        draft = decode((new / "bundle/review.json").read_bytes())
+        self.assertEqual(
+            draft["expires"], int(datetime(2040, 2, 29, tzinfo=UTC).timestamp())
+        )
+        self.assertFalse((new / "bundle/signatures.json").exists())
 
     def test_quitting_and_skipping_never_approve_or_sign(self):
         for answers in (["q"], [""] * 5):
