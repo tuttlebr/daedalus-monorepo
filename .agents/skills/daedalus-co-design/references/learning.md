@@ -2190,6 +2190,26 @@ discovery, allocation, monitoring and a real model request after recovery.
 When the serving name stays fixed, also verify the artifact digest and load
 event on each rank. The model list alone cannot identify the new weights.
 
+## L094. Trace generated files to a reader before removing them
+
+**Verified offline on 2027-01-01** at Agent `fac0452c` and Sandbox
+`bf0b9257`. The Agent's embedding exporter wrote two files named
+`embeddings.json`. Cargo's dependency files showed that Rust read the
+fixture under `tests/fixtures`. The schema under `resources` had only a
+writer. Removing that output left the full fixture byte-identical when
+both exports used the same clock for the gzip header.
+
+Compare full paths in the build and test inputs, then check scripts that
+load files at runtime. Knip missed the image recovery test's esbuild entry
+point, and the Sandbox Dockerfile calls `install_commands` from inline
+Python. Check tracked symlinks separately. Four Agent package links to
+retired configuration directories still shipped in the backend image
+because Docker copied the whole package. Verify both the checkout and
+the built image when packaging changes.
+
+For a generated orphan, remove the write step and rerun the exporter in
+an empty output directory so stale files cannot mask a missing input.
+
 ## Q002: open findings and decisions
 
 These questions began with the November 10 source review. Treat the counts and
