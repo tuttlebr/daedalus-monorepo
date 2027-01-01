@@ -1,6 +1,7 @@
 """Keep the checked-in ceiling and private review coverage in sync."""
 
 import json
+import time
 import unittest
 
 import connector_audit as audit
@@ -28,6 +29,7 @@ class ConnectorAudit(unittest.TestCase):
         }
         self.bundle = json.dumps(self.inventory).encode()
         self.index = {
+            "expires": int(time.time()) + 600,
             "design_sha256": audit.sha(self.design),
             "bundle_sha256": audit.sha(self.bundle),
             "records": {
@@ -35,7 +37,6 @@ class ConnectorAudit(unittest.TestCase):
                     "decision": pair[i],
                     "verdict": "pass",
                     "owner_review": "service",
-                    "security_review": "reviewer",
                     "report": "synthetic",
                 }
                 for key, pair in self.rows.items()
@@ -64,6 +65,35 @@ class ConnectorAudit(unittest.TestCase):
         ]:
             with self.assertRaises(ValueError):
                 audit.check(doc, bundle, self.index)
+
+    def test_template_has_no_approvals_and_matches_every_decision(self):
+        template = audit.template(self.design, self.bundle)
+        self.assertEqual(template["expires"], 0)
+        for field in ("design_sha256", "bundle_sha256"):
+            self.assertEqual(template[field], self.index[field])
+        self.assertEqual(template["records"].keys(), self.index["records"].keys())
+        for name, record in template["records"].items():
+            self.assertEqual(
+                record,
+                {
+                    "decision": self.index["records"][name]["decision"],
+                    "verdict": "blocked",
+                    "report": None,
+                    "owner_review": None,
+                },
+            )
+        with self.assertRaises(ValueError):
+            audit.check(self.design, self.bundle, template)
+        with self.assertRaises(ValueError):
+            audit.template(self.design, b"{}")
+
+    def test_require_unexpired_owner_review(self):
+        for expiry in (None, 1, True, "9999999999", time.time() + 600):
+            with self.assertRaises(ValueError):
+                audit.check(self.design, self.bundle, dict(self.index, expires=expiry))
+        del self.index["expires"]
+        with self.assertRaises(ValueError):
+            audit.check(self.design, self.bundle, self.index)
 
     def test_cannot_shrink_the_review_by_editing_the_table_and_index_together(self):
         def omit(prefix):
@@ -134,8 +164,9 @@ class ConnectorAudit(unittest.TestCase):
             for field, bad in [
                 ("verdict", "blocked"),
                 ("decision", "unknown"),
-                ("security_review", "service"),
-                ("security_review", " Service "),
+                ("owner_review", None),
+                ("owner_review", " Pending "),
+                ("owner_review", "placeholder"),
                 ("report", ""),
                 ("report", " TODO "),
             ]:

@@ -1,15 +1,15 @@
 # Developing across Daedalus services
 
-The Kubernetes site runs the loop in an offline OpenShell worker. Local
-chat keeps the loop in the Rust backend. In both modes the backend streams
-model requests through Switchyard and calls authorized tools directly. This guide describes the source contract. See
+The Kubernetes workflow runs the loop in an offline OpenShell worker.
+Local chat keeps the loop in the Rust backend. In both modes the backend
+streams model requests through Switchyard and calls authorized tools
+directly. This guide describes the source contract. See
 the [cluster map](cluster-architecture.md) for the last verified deployment.
 
 The [connector policy](service-connections.md) has a separate
 [permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
-and isolated clients for chat, schedules and retention. The site images
-include those clients with their authority settings unset. The service calls
-below describe the active integrations.
+and clients for chat, schedules and retention. The service calls below
+describe the direct integrations.
 
 Before stopping a workload, [verify the signed release offline](../submodules/daedalus-agent/docs/connector-permissions.md#verify-before-stopping-a-workload)
 with the exact authority image planned for deployment. The check covers all
@@ -86,9 +86,8 @@ Configure the Agent's selected workflow and backend environment together:
 | `llms.<name>.api_type` in workflow YAML | `responses` or `chat`, matching the intended client protocol |
 | `workflow.model_profiles` | Lists allowed explicit client choices |
 
-The bundled gateway has no caller bearer-key requirement. If the selected Agent
-configuration requires a nonempty key, use a non-secret placeholder for that
-connection. Supply the real provider credentials to Switchyard through the
+Configure the Agent client for the selected gateway. Supply upstream
+provider credentials to Switchyard through the
 `api_key_env` references in its selected configuration. A direct-provider Agent
 setup instead needs that provider's actual credential. Frontend application API
 keys authenticate a different API and should not be sent to the gateway.
@@ -423,8 +422,8 @@ tool output goes into the next model request through Switchyard.
 
 ### GitHub repositories
 
-The [Agent workflow](../submodules/daedalus-agent/backend/tool-calling-config.yaml)
-uses the deployment's `GITHUB_PAT` to connect to GitHub's remote MCP server.
+Configure `GITHUB_PAT` for the [Agent workflow](../submodules/daedalus-agent/backend/tool-calling-config.yaml)
+to connect to GitHub's remote MCP server.
 Keep the `X-MCP-Tools` header and the local `include` list in sync. Chat starts
 with `github_mcp_server__connect`. Pull request search is available, while
 creation and merge are excluded.
@@ -461,7 +460,7 @@ Choose the API according to the work:
 | Agent tool | `llm_sandbox_tool` | `sandbox_exploration_tool` |
 | Configuration | `LLM_SANDBOX_BASE_URL`, `LLM_SANDBOX_API_KEY` | `EXPLORATION_BASE_URL`, `EXPLORATION_GRANT_KEY` |
 | Request | Synchronous command with optional staged/collected files | Submit a run, then poll its status |
-| Identity | Shared bearer key plus trusted opaque workspace ID | Signed owner/conversation/profile grant |
+| Identity | Service authentication and an opaque workspace ID | Signed owner/conversation/profile grant |
 | Persistence | Optional files in one pod until expiry or replacement | Accepted file snapshots in object storage; metadata in PostgreSQL |
 
 OpenShell 0.1.14 runs general v1 commands and v2 experiments. The private

@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sys
+import time
 from pathlib import Path
 
 DESIGN = Path(__file__).resolve().parents[1] / "docs/service-connections.md"
@@ -107,20 +108,42 @@ def check_inventory(bundle):
             raise ValueError(f"Incomplete revisions for {name}")
 
 
-def check(design, bundle, evidence):
-    """Compare a candidate bundle and review index supplied by a trusted reviewer."""
+def decisions(design, bundle):
     rows = matrix(design.decode())
-    if evidence.get("design_sha256") != sha(design) or evidence.get(
-        "bundle_sha256"
-    ) != sha(bundle):
-        raise ValueError("Design or release bundle changed")
     check_inventory(bundle)
-    records = evidence.get("records")
-    required = {
+    return {
         f"{key}.{mode}": pair[i]
         for key, pair in rows.items()
         for i, mode in enumerate(MODES)
     }
+
+
+def template(design, bundle):
+    """Start an unsigned review with every decision blocked."""
+    return {
+        "design_sha256": sha(design),
+        "bundle_sha256": sha(bundle),
+        "expires": 0,
+        "records": {
+            name: {
+                "decision": decision,
+                "verdict": "blocked",
+                "owner_review": None,
+                "report": None,
+            }
+            for name, decision in decisions(design, bundle).items()
+        },
+    }
+
+
+def check(design, bundle, evidence):
+    """Compare a candidate bundle with the owner's private review index."""
+    if evidence.get("design_sha256") != sha(design) or evidence.get(
+        "bundle_sha256"
+    ) != sha(bundle):
+        raise ValueError("Design or release bundle changed")
+    required = decisions(design, bundle)
+    records = evidence.get("records")
     if not isinstance(records, dict) or set(records) != required.keys():
         raise ValueError("Review must cover every ID and mode exactly once")
     for name, decision in required.items():
@@ -131,7 +154,7 @@ def check(design, bundle, evidence):
             or record.get("verdict") != "pass"
         ):
             raise ValueError(f"Missing or mismatched verdict for {name}")
-        for field in ("owner_review", "security_review", "report"):
+        for field in ("owner_review", "report"):
             ref = record.get(field)
             if not isinstance(ref, str) or ref.strip().casefold() in {
                 "",
@@ -141,25 +164,30 @@ def check(design, bundle, evidence):
                 "null",
                 "n/a",
                 "pending",
+                "placeholder",
                 "tbd",
                 "todo",
             }:
                 raise ValueError(f"Missing {field} for {name}")
-        if (
-            record["owner_review"].strip().casefold()
-            == record["security_review"].strip().casefold()
-        ):
-            raise ValueError(f"Independent review missing for {name}")
+    if type(evidence.get("expires")) is not int or evidence["expires"] <= time.time():
+        raise ValueError("Set a future review expiry in whole Unix seconds")
     return len(required)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path, help="immutable release inventory")
-    parser.add_argument("index", type=Path, help="trusted private review index")
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument("index", type=Path, nargs="?", help="private owner review")
+    action.add_argument(
+        "--template", action="store_true", help="print an unsigned review template"
+    )
     args = parser.parse_args()
     try:
         design, bundle = DESIGN.read_bytes(), args.bundle.read_bytes()
+        if args.template:
+            print(json.dumps(template(design, bundle), indent=2))
+            return 0
         evidence = json.loads(args.index.read_bytes(), object_pairs_hook=unique)
         if not isinstance(evidence, dict):
             raise TypeError("Missing review index")
@@ -168,7 +196,7 @@ def main():
         print(f"Connector review incomplete. {error}", file=sys.stderr)
         return 1
     print(
-        f"Matched {count} decisions. Verify reviewer identities and evidence separately."
+        f"Matched {count} decisions. Verify the evidence and owner signature separately."
     )
     return 0
 

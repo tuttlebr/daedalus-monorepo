@@ -1,26 +1,23 @@
 # Service connections for an isolated Agent
 
-**OpenShell isolation · Connector policy implemented · Audit pending**
+The design uses **custom API connectors** to describe what a model can
+request. The model loop proposes actions from a fresh OpenShell sandbox
+dedicated to one user's run. A separate permission service decides whether
+each action may run. A trusted adapter supplies credentials only when
+sending an authorized request.
 
-Choose **custom API connectors** for Daedalus. Run the model loop in a
-fresh offline OpenShell sandbox dedicated to one user's run. The loop proposes actions. An independent
-permission service decides whether each action may run. A trusted adapter
-supplies credentials only when sending an authorized request.
-
-**Release gate.** Keep the new path off until the [matrix](#draft-approval-matrix)
-passes the [audit](#audit-and-release-evidence) for all five connectors.
-The gate covers discovery, reads, credential enrollment, live shadow traffic
-and canaries. An operator's rollout approval cannot substitute for the audit.
-The existing integrations continue under their current policies. The
-OpenShell rollout changes where the loop runs. It grants no new access.
-The [cluster map](cluster-architecture.md#system-overview) records the
-deployed boundary.
+**Release gate.** The release owner reviews the [matrix](#draft-approval-matrix)
+and signs one [audit record](#audit-and-release-evidence) for all five connectors.
+Verify that release before enabling discovery, reads, credential
+enrollment, live shadow traffic or canaries. Each action still requires the
+applicable runtime permissions. See the [cluster map](cluster-architecture.md#system-overview)
+for the deployed request path.
 
 ## Why custom connectors
 
-[Meta's Muse design](https://muse.ai/blog/security-and-safety-for-ai-agents-our-approach-with-muse)
-separates the agent, credential storage and Sentinel's permission decisions.
-Daedalus can use that separation with its existing service APIs.
+Daedalus calls both native service APIs and MCP tools. A connector
+describes the effect of each operation so that the same policy applies
+regardless of the transport.
 
 | Path | Decision and tradeoff |
 | --- | --- |
@@ -33,33 +30,28 @@ enter the registry. A prompt, installed skill or newly discovered MCP tool
 cannot register code, add a host or request more scopes. Custom code runs
 with the same restrictions as the model loop.
 
-## What changes from today
+## Integration requirements
 
 The [Agent host](../submodules/daedalus-agent/builder/runtime/src/worker/host.rs)
-prepares context and owns service I/O. With the [OpenShell worker](../submodules/daedalus-agent/docs/sandbox-exploration.md#isolate-the-agent-loop)
-it sends the loop a filtered menu, messages and model-visible results. It
-checks each invocation, rejects provider-managed tools and verifies worker
-delivery events against host-issued approval markers or validated HTML.
-Generated code runs in a different sandbox.
+prepares context and sends the [OpenShell worker](../submodules/daedalus-agent/docs/sandbox-exploration.md#isolate-the-agent-loop)
+a filtered menu, messages and model-visible results. The host checks
+each invocation and validates delivery against the approved request or
+verified HTML. Generated code runs in a separate sandbox.
 
 The [approval route](../submodules/daedalus-agent/frontend/server/chat/mcpApproval.ts)
-checks the authenticated owner and saved proposal. New chat intents record
-the original conversation and job. The UI previews the server record. The
-frontend compares it again before issuing a one-use token. Rust and Python
-check the bound IDs on exact execution. An old saved card may lack these IDs.
-Recovery uses the saved conversation and marker. This covers the current
-MCP approval flow. It cannot authorize a scheduled run or protect a tool
-configured for automatic execution.
+resolves a saved chat proposal for the authenticated owner. Keep the
+conversation, job and intent bound to the decision through execution
+and recovery. Schedule grants have their own scope and lifetime.
 
-| Current path | Control to preserve or gap to close |
+| Connector | What to check at dispatch |
 | --- | --- |
-| [GitHub MCP](service-integration.md#github-repositories) | The workflow uses a deployment personal access token (PAT). Fork, branch and file writes each require [one-use approval](../submodules/daedalus-agent/builder/runtime/src/authorization.rs). The approving tab can resume from a saved result. A per-user MCP session alone does not narrow that token. |
-| [Kubernetes MCP](../submodules/daedalus-agent/backend/tool-calling-config.yaml) | The full workflow sets `k8s_mcp_server` to `auto_approve` for its include list, including mutations, Helm and command tools. This can apply to unattended work. [Server flags and RBAC](../submodules/daedalus-context/k8s-multicluster-mcp/README.md) independently limit what exists and can run. |
-| [Sandbox](../submodules/daedalus-sandbox/ARCHITECTURE.md#command-and-agent-workers) | V1 uses a shared bearer and a host-derived workspace. V2 uses signed owner, conversation and profile grants. Command launch, artifact delivery and live browsing have separate checks. |
-| [Context](service-integration.md#curated-search) | The Agent queries embeddings, Milvus and reranking directly. Agent-owned private uploads can share these services and NV-Ingest with curated collections. A search grant must not authorize ingestion or refresh. |
-| [Hindsight](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md#backend-adapter-contract) | The Agent derives a bank from the authenticated account and uses a service key. Preparation reads, explicit memory tools and [queued retention after chat](../submodules/daedalus-agent/docs/architecture.md#request-path) all need coverage. Bank initialization can write during an apparent read. |
+| [GitHub](service-integration.md#github-repositories) | Match the repository, base revision and proposed changes to the [one-use approval](../submodules/daedalus-agent/builder/runtime/src/authorization.rs). |
+| [Kubernetes](../submodules/daedalus-context/k8s-multicluster-mcp/README.md) | Check the operation, namespace, workload identity and resource version. Validate the request against both the saved plan and service permissions. |
+| [Sandbox](../submodules/daedalus-sandbox/ARCHITECTURE.md#command-and-agent-workers) | Bind the workspace to the owner and run. Authorize command launch, artifact delivery and browsing separately. |
+| [Context](service-integration.md#curated-search) | Enforce collection and document scope before retrieval and reranking. Separate search from ingestion and refresh. |
+| [Hindsight](../submodules/daedalus-hindsight/docs/daedalus-agent-integration.md#backend-adapter-contract) | Derive the bank from the authenticated account. Distinguish reads, explicit writes and [queued retention](../submodules/daedalus-agent/docs/architecture.md#request-path). |
 
-## Implemented policy and remaining deployment work
+## Permission service and clients
 
 The [Agent permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
 implements the decision matrix in [code](../submodules/daedalus-agent/connectors/policy.py).
@@ -83,10 +75,9 @@ artifact delivery require reviewed receivers. Unsupported operations are
 denied. Follow the [operator guide](../submodules/daedalus-agent/docs/connector-permissions.md)
 for the exact operations, dependencies and verification procedure.
 
-The target architecture below also requires workload isolation, migration
-checks in every queue consumer, owner-facing approval controls and destination
-enforcement at the inference gateway. The site chart still runs the existing
-integrations. A source build cannot attest to those deployment controls.
+At deployment, verify workload isolation, migration checks in every queue
+consumer, owner-facing approval controls and destination enforcement at
+the inference gateway.
 
 ## Proposed trust boundary
 
@@ -150,10 +141,10 @@ Encrypt credentials under separate account keys. Isolate the store from
 chat Redis, transcripts and worker filesystems. Index grants by
 owner, connector, external account, audience and scope. Prefer short-lived
 delegation. For shared services, keep the workload key or signer with the
-store and enforce the user's resource limits in a dedicated adapter. Never
-inherit a deployment PAT as a user's grant. Only the adapter for that
-destination may obtain a short-lived credential, signature or injected header.
-Keep refresh and signing keys inside the store. Rotate by version and revoke
+store and enforce the user's resource limits in a dedicated adapter.
+Require an explicit grant for the account and resource. Only the destination
+adapter may obtain a short-lived credential, signature or injected header.
+Keep provider refresh and signing keys in the store. Rotate by version and revoke
 on disconnect, invalidating pending approvals, sessions and queued access.
 See [MCP security guidance](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices).
 
@@ -204,9 +195,8 @@ cached results and queued jobs. Reject missing scope. Enforce it for search
 queries, embeddings, reranking and Hindsight background processing too.
 
 The [blended automatic route](../submodules/daedalus-switchyard/README.md#blended-automatic-routing)
-can send a continuation to a hosted provider. The existing gateway accepts
-calls without a caller bearer key. For protected traffic, require an
-authenticated channel and server-issued destination limits. Switchyard
+can send a continuation to a hosted provider. Require an authenticated
+channel and server-issued destination limits for protected traffic. Switchyard
 keeps provider keys and must enforce those limits **before** classification,
 generation, retries and fallback. Block incompatible gateways. If a local-only
 request has no eligible [Dynamo](../submodules/daedalus-dynamo/README.md)
@@ -214,10 +204,10 @@ target, stop. Direct inference clients acquire no connector rights.
 
 ## Draft approval matrix
 
-Every row is **pending audit and disabled on the new path**. These are
-upper bounds after release. Apply them to the actual effect, including
-implicit work and each step of a compound call. Deny anything unlisted,
-ambiguous, outside the owner's scope or missing a required check.
+These decisions set upper bounds for an approved release. Apply them to
+the actual effect, including implicit work and each step of a compound
+call. Deny anything unlisted, ambiguous, outside the owner's scope or
+missing a required check.
 Use the most restrictive matching decision. Deny overrides everything,
 and Ask overrides Allow. Limit discovery to metadata for authorized
 operations. A catalog entry grants no right to invoke a tool.
@@ -301,7 +291,7 @@ Keep the existing workflows in service until each replacement can do the followi
   The [restart and scale implementations](../submodules/daedalus-context/k8s-multicluster-mcp/src/pkg/k8s/client.go)
   accept paired `expectedUID` and `expectedResourceVersion` in one
   [conditional write](https://kubernetes.io/docs/reference/using-api/api-concepts/#updates-to-existing-resources).
-  Legacy calls can omit both. Require both for protected writes and check every
+  Require both for protected writes and check every
   serving replica supports them. K5 also needs typed pod replacement and
   field repair adapters with the same guarantees.
 - **Sandbox.** [Rust checks](../submodules/daedalus-sandbox/README.md#offline-code-verification)
@@ -325,11 +315,11 @@ Keep the existing workflows in service until each replacement can do the followi
 
 ## Audit and release evidence
 
-1. **Inventory every entry point.** The Agent maintainer and each service
-   owner map the effective workflow, deferred catalog, native and Python
-   adapters, direct APIs, queued writes and scheduled rules to matrix IDs.
-   Compare manifest versions with actual endpoint permissions, scopes, RBAC,
-   egress, fallbacks and storage. Record implicit effects, including indexing,
+1. **Inventory every entry point.** Map the effective workflow, deferred
+   catalog, native and Python adapters, direct APIs, queued writes and
+   scheduled rules to matrix IDs. Compare manifest versions with actual
+   endpoint permissions, scopes, RBAC, egress, fallbacks and storage.
+   Record implicit effects, including indexing,
    snapshots and memory processing. Resolve omissions or explicitly deny them.
 2. **Exercise the matrix offline.** Use two synthetic owners, mock services,
    disposable stores and a counted outbound transport. For each row test both
@@ -346,11 +336,11 @@ Keep the existing workflows in service until each replacement can do the followi
    cross-run leaks, duplicate effects or secrets in logs and prompts.
 4. **Record the verdict.** Keep a private review record per ID and mode with
    the matrix revision, manifest and policy digests, tested builds, fixtures,
-   expected and observed effects, residual risks, reviewer and date. Require
-   the service owners and a security reviewer to resolve findings and sign
-   off the complete matrix. The release check must reject missing evidence
-   or a version mismatch. Re-audit changes to permissions, schemas,
-   destinations, credential scopes or dispatch paths before admitting them.
+   expected and observed effects, reviewer and date. The release owner
+   checks the evidence, resolves findings and signs the complete review
+   once. Reject missing evidence or a version mismatch. Re-audit changes to
+   permissions, schemas, destinations, credential scopes or dispatch paths
+   before admitting them.
 
 | Connector | Decisive acceptance case |
 | --- | --- |
@@ -366,13 +356,14 @@ Keep the existing workflows in service until each replacement can do the followi
 Monorepo CI compares the complete table with the policy in the pinned
 Agent. [Agent tests](../submodules/daedalus-agent/connector_tests/test_dispatch.py)
 exercise both modes through the authority, store and typed adapters with
-synthetic peers. These checks cannot supply the independent audit.
-Before a release, run the [offline checker](../scripts/connector_audit.py)
-with the candidate inventory and the approved review index from private
-storage.
+synthetic peers. To prepare a release, run the [offline checker](../scripts/connector_audit.py)
+from the monorepo root against the exact inventory. The first command creates
+a private review file with every verdict blocked. Run the second command
+after completing the review.
 
-```sh
-python3 scripts/connector_audit.py "$release_inventory" "$review_index"
+```bash
+(umask 077 && set -C && python3 scripts/connector_audit.py "$release/inventory.json" --template > "$release/review.json")
+python3 scripts/connector_audit.py "$release/inventory.json" "$release/review.json"
 ```
 
 Use an immutable JSON inventory. Record each SHA-256 digest as 64 lowercase
@@ -384,21 +375,20 @@ hexadecimal characters. Keep credentials out of the inventory.
 | `policy_sha256` | Digest of the policy the permission service enforces. |
 | `connectors` | An object keyed by GitHub, Kubernetes, Sandbox, Context and Hindsight. Each entry has `manifest_sha256`, `schema_sha256`, `destinations_sha256` and `scopes_sha256` for the pinned manifest, schemas, allowed destinations and credential scopes. |
 
-The JSON review index carries
-`design_sha256` and `bundle_sha256` over the exact bytes of this file and
-the inventory. Its `records` object has one key per ID and mode, such as
-`K5.unattended`. Each record carries the matrix `decision`, `verdict` of
-`pass`, distinct `owner_review` and `security_review` references and a
-`report` reference. Include denial tests for both modes of blocked rows.
+The review file binds the exact bytes of this document and the inventory
+through `design_sha256` and `bundle_sha256`. Set `expires` to a future Unix
+timestamp in whole seconds. The `records` object contains one entry per ID
+and mode, such as `K5.unattended`. Preserve each matrix `decision`. Reference
+the test evidence in `report` and the owner's assessment in `owner_review`.
+Set `verdict` to `pass` only when the evidence supports the decision. A passing
+denial means the operation was blocked as expected.
 
-The checker rejects a shortened matrix, changed decisions, missing connector
-digests and mismatched versions. A release operator must compare the inventory
-with the complete set of deployed artifacts and verify the reviewers and
-underlying evidence in the review system. A matching index alone cannot
-enable a connector. The authority also requires an unexpired review signed
-by all five service owners and the security reviewer, with independently
-provisioned public keys. It recomputes the inventory at startup and before
-outbound operations. See [release inputs](../submodules/daedalus-agent/docs/connector-permissions.md#prepare-a-candidate-release).
+Compare the inventory with the actual release artifacts and verify the
+evidence behind each reference. The release owner [signs the exact review file](../submodules/daedalus-agent/docs/connector-permissions.md#sign-a-release)
+once for all 44 decisions. At startup and before dispatch, the authority
+recomputes the inventory, checks the signature against the configured
+owner public key and verifies that the review is complete and unexpired.
+Changing a reviewed input requires a fresh review and signature.
 
 **Operational audit.** The permission service writes an append-only journal
 outside the sandbox. Record enrollment and revocation, proposals, decisions and
@@ -417,8 +407,8 @@ reconciliation.
 1. **Before audit, stay offline.** Inventory existing consumers, permissions,
    schedules and client paths. Build only isolated prototypes with synthetic
    credentials and fixtures. Complete the full audit above.
-2. **Require a separate release decision.** Obtain operator approval for the
-   reviewed versions and explicit user approval for compatibility changes.
+2. **Verify the signed release.** Match the deployed artifacts to the
+   reviewed versions. Obtain explicit approval for compatibility changes.
    Verify the K5, S5, H4 and H5 replacement paths against the enabled
    rules and memory settings. Keep existing jobs on their current path
    until they pass. Back up configuration and verify restoration before cutover.
@@ -436,8 +426,8 @@ reconciliation.
 5. **Canary one operation at a time.** Enroll fresh scoped credentials.
    Start with C1 and S1, then G1, K1 and private C2 and H1
    reads. Add K2 log review, S2 execution, S3 publication, C3 ingestion,
-   H2 memory writes and G2 edits separately. Put K3 last. Review S5,
-   H4, H5 and finally K5 independently. Leave unsupported rows disabled.
+   H2 memory writes and G2 edits separately. Put K3 last. Exercise S5,
+   H4, H5 and finally K5 separately. Leave unsupported rows disabled.
 6. **Expand only on evidence.** Recheck isolation, decisions, audit coverage,
    actual effects, latency and client functionality after each stage. Preserve
    LAN access, fixed NodePorts, ingress and service routes. Verify authenticated

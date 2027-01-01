@@ -103,8 +103,8 @@ covered source defaults. [Historical Switchyard aliases](../../../../submodules/
   provider translation changes. The recorded mapping is evidence, not a default
   or recommendation.
 
-On December 19, 2026, the blended profile sent three Muse strengths to the
-same model. The synthetic provider check read all three as unset because it
+On December 19, 2026, the blended profile sent three reasoning strengths
+to the same model. The synthetic provider check read all three as unset because it
 only inspected Chat and Responses effort fields. Compare template controls at
 their original paths on both the first request and tool continuations. A
 change from `reasoning_strength` to `reasoning_effort` can leave a model using
@@ -1832,20 +1832,19 @@ before retrying. [Memory checks](hindsight-contract.md)
 
 ## L074. Test the transition from reasoning to an answer with tools available
 
-On December 19, 2026, short Muse answers passed direct checks without tools
+On December 19, 2026, short answers passed direct checks without tools
 and sometimes repeated their opening words through the Agent. The same
 failure appeared on the Dynamo frontend with one unused tool. A replay of
 the installed parsers reproduced it when a chunk contained both the last
 reasoning tokens and the start of the answer. The next chunk let a second
-parser emit the prefix again. An experimental Muse frontend correction
+parser emit the prefix again. An experimental frontend correction
 left answer text with the reasoning parser and preserved the separate path
 for tool calls. Test exact text, including intended repetitions, across
 these splits whenever a parser or speculative decoding setting changes.
 
-The user rejected Muse on answer quality after these transport checks passed
-and requested the previous Inkling configuration. Keep transport checks
-separate from the user's quality review. Before proposing another change to
-the active model, compare representative tasks against the restored baseline.
+Answer quality still fell short after these transport checks passed.
+Keep transport checks separate from quality review. Before proposing another
+model change, compare representative tasks against the restored baseline.
 
 The same rollout exposed queueing that single-request tests missed.
 Compare running and waiting request counts while a long Agent turn and

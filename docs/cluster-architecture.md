@@ -173,26 +173,17 @@ controller restores the accepted snapshot into a fresh sandbox. It groups
 small files into bounded archives and transfers large files in ordered chunks.
 [Exploration architecture](https://github.com/tuttlebr/daedalus-sandbox/blob/main/docs/exploration-architecture.md)
 
-The backend runs with `agentWorker.enabled: true`. The [isolated model loop](service-integration.md#connect-execution-and-artifacts)
-requires a matching worker image and a private broker credential. The broker
-authenticates the Agent profile and starts one offline process per run, including
-text replies. Workers use the node runtime with user namespaces. They share
-the host kernel. The broker checks worker identity and confirms teardown
-before the host releases the final stream frames.
+For the [isolated model loop](service-integration.md#connect-execution-and-artifacts),
+the broker launches a matching OpenShell worker for each run, including
+text replies. It confirms teardown before the host releases the final
+stream frames. The backend filters the tool menu and checks each proposal.
+MCP approvals carry the conversation, job and intent IDs.
 
-The backend retains provider and service credentials. It filters tool menus,
-validates proposals and binds approval prompts and scheduled HTML delivery to
-its own tool results. New exact MCP approvals carry the original conversation,
-job and intent IDs. Kubernetes restart and scale accept optional UID and
-resource version preconditions. Existing automated repairs, HTML delivery and
-chat memory use the existing service policies.
-
-**Installed clients, inactive policy.** The backend, scheduler and stream
-worker images include clients for the [permission service](../submodules/daedalus-agent/docs/connector-permissions.md).
-All three authority directory settings are unset. The site has no authority
-socket, signed connector release or migrated queue. The [connector matrix](service-connections.md#draft-approval-matrix)
-applies only to the separate deployment described in the operator guide.
-The OpenShell worker continues to use the existing host protocol.
+Automated repairs, scheduled HTML delivery and chat memory use the direct
+service integrations. The backend, scheduler and stream worker also package
+clients for the optional [permission service](../submodules/daedalus-agent/docs/connector-permissions.md).
+The [connector matrix](service-connections.md#draft-approval-matrix)
+applies to the separate connector deployment.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
 Each command, preview and startup check opens a fresh TLS channel. This lets
