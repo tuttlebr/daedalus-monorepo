@@ -189,6 +189,9 @@ chat memory use the existing service policies. The [proposed connector matrix](s
 has no dispatch authority.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
+Each command, preview and startup check opens a fresh TLS channel. This lets
+the next request reach a replacement broker. The client never automatically
+replays a command whose outcome is uncertain.
 A generated command gets its own OpenShell sandbox. Only a standalone `render-html`
 request goes to a single-use WebKit Pod with no egress. The broker verifies
 teardown before a result can replace the previous workspace snapshot. Live
