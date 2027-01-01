@@ -11,6 +11,15 @@ The [connector policy](service-connections.md) has a separate
 and clients for chat, schedules and retention. The service calls below
 describe the direct integrations.
 
+Run [`./scripts/review-connectors.sh`](../scripts/review-connectors.sh) from
+the monorepo root with Python 3.12 and the [Agent connector dependencies](../submodules/daedalus-agent/connectors/requirements.txt).
+Select a candidate or pass the directory containing `tests.md` and `bundle/`.
+The script checks the report against the release, displays each connector's
+interactive and unattended results and saves your assessment in `review.json`.
+Press Enter to keep a decision or `q` to resume later. After all groups pass,
+choose an expiry and type `SIGN` to sign and verify the file offline.
+Running the command again verifies an existing signature without replacing it.
+
 Before stopping a workload, [verify the signed release offline](../submodules/daedalus-agent/docs/connector-permissions.md#verify-before-stopping-a-workload)
 with the exact authority image planned for deployment. The check covers all
 44 decisions even when the first rollout uses one connector operation.
