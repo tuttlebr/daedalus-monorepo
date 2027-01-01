@@ -44,11 +44,11 @@ flowchart TD
 
 The frontend queues chat requests in Redis. A stream worker opens an SSE connection to the Agent and saves its output. The browser receives updates over WebSocket. [Agent request path](https://github.com/tuttlebr/daedalus-agent/blob/main/docs/architecture.md)
 
-Safari requests the web app manifest and icons from the frontend through NGINX.
-In the [source chart](../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml),
-NGINX lets Safari revalidate the root Apple touch icons on each request.
-The [frontend](../submodules/daedalus-agent/frontend/README.md#updating-branding-icons)
-supplies the light and dark images. These root icon routes are pending deployment.
+For iOS Home Screen installs, the [frontend](../submodules/daedalus-agent/frontend/README.md#updating-branding-icons)
+embeds the light and dark wing PNGs in the HTML. Safari can read the selected
+icon from the page without a separate download. Browsers can still request
+the manifest and icon files through [NGINX](../submodules/daedalus-agent/helm/daedalus/templates/config-nginx.yaml),
+which lets them revalidate the root Apple touch icons on each request.
 
 [Create](service-integration.md#connect-the-model-path) runs each job in the
 frontend process.
