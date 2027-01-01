@@ -7,8 +7,9 @@ the [cluster map](cluster-architecture.md) for the last verified deployment.
 
 The [connector policy](service-connections.md) has a separate
 [permission service](../submodules/daedalus-agent/docs/connector-permissions.md)
-and isolated clients for chat, schedules and retention. This path is disabled
-pending audit. The service calls below describe the existing path.
+and isolated clients for chat, schedules and retention. The site images
+include those clients with their authority settings unset. The service calls
+below describe the active integrations.
 
 ## Follow a tool-backed answer
 
