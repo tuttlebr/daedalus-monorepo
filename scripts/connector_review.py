@@ -154,7 +154,7 @@ def signing_key(trust):
     return private
 
 
-def resume(saved, draft):
+def restore_review(saved, draft):
     """Accept an untouched template or progress recorded against this report."""
     existing = decode(saved)
     require(
@@ -203,6 +203,9 @@ def show_group(service, group, scopes, results):
                 )
             )
         print(f"    {mode:12} {item['decision']:5}  {op}  {calls}")
+
+
+def prompt_group(group):
     while True:
         choice = (
             input(
@@ -216,6 +219,42 @@ def show_group(service, group, scopes, results):
         if choice in ("yes", "no", "quit"):
             return choice[0]
         print("Use y, n, Enter or q.")
+
+
+def record_verdict(draft, service, group, verdict):
+    draft["assessments"][service] = {
+        "reviewed_utc": datetime.now(UTC).isoformat(),
+        "verdict": verdict,
+        "records": list(group),
+    }
+    for item in group.values():
+        item.update(verdict=verdict, owner_review=f"#/assessments/{service}")
+
+
+def prompt_all(draft, groups, scopes, results):
+    for service, group in groups.items():
+        show_group(service, group, scopes, results)
+    blocked = [
+        service
+        for service, group in groups.items()
+        if any(
+            r["verdict"] == "blocked" and r.get("owner_review") for r in group.values()
+        )
+    ]
+    if blocked:
+        print("ALL will replace your previous block for " + ", ".join(blocked) + ".")
+    print("\nAccepting the test results keeps every Deny rule in force.")
+    while True:
+        choice = (
+            input(
+                "Type ALL to accept all 44 results, r to review by connector, or q to quit > "
+            )
+            .strip()
+            .lower()
+        )
+        if choice in ("all", "r", "q"):
+            return choice
+        print("No change. Type ALL, r or q.")
 
 
 def renewal(work, snapshot, draft, trust, builds):
@@ -276,7 +315,7 @@ def renewal(work, snapshot, draft, trust, builds):
         return None
     if choice == "e":
         # Require the same evidence references and recorded owner assessments.
-        prior = resume(signed, draft)
+        prior = restore_review(signed, draft)
         draft["assessments"] = {}
         for prefix, service in audit.CONNECTORS.items():
             names = [name for name in draft["records"] if name.startswith(prefix)]
@@ -326,9 +365,16 @@ def prompt_expiry():
         print("Use a positive whole number of days or a future date.")
 
 
-def review(work: Path, *, renew=False):
+def review(work: Path, *, renew=False, resume=False):
     work = work.resolve()
     bundle = work / "bundle"
+    if resume:
+        require(not renew, "Choose either --resume or --renew.")
+        require(
+            not (bundle / "signatures.json").exists(),
+            "This release is signed. Use --renew to revise it.",
+        )
+        require((bundle / "review.json").is_file(), "No saved review to resume.")
     trust = Path.home() / ".config/daedalus/connector-release/trust.json"
     report = work / "tests.md"
     snapshot = {
@@ -393,7 +439,7 @@ def review(work: Path, *, renew=False):
     )
     saved = path.read_bytes() if path.exists() else None
     if saved is not None:
-        draft = resume(saved, draft)
+        draft = restore_review(saved, draft)
 
     def unchanged():
         require(
@@ -421,8 +467,9 @@ def review(work: Path, *, renew=False):
         saved = data
 
     expiry_only = renew and bool(draft.get("assessments"))
-    assessments = draft.setdefault("assessments", {})
-    save()
+    draft.setdefault("assessments", {})
+    if not resume:
+        save()
     print(f"Progress saves in {path}")
     scopes = {}
     for line in design.decode().splitlines():
@@ -430,34 +477,45 @@ def review(work: Path, *, renew=False):
             cols = [s.strip() for s in line.strip("|").split("|")]
             if cols[0] in audit.CEILING:
                 scopes[cols[0]] = cols[2]
-    for prefix, service in audit.CONNECTORS.items():
-        if expiry_only:
-            break
-        group = {
+    groups = {
+        service: {
             name: item
             for name, item in draft["records"].items()
             if name.startswith(prefix)
         }
-        choice = show_group(service, group, scopes, results)
-        if choice == "q":
-            print("Saved unsigned progress. Run again to resume.")
+        for prefix, service in audit.CONNECTORS.items()
+    }
+    if resume and any(r["verdict"] != "pass" for r in draft["records"].values()):
+        mode = prompt_all(draft, groups, scopes, results)
+        if mode == "q":
+            print("Review unchanged. Nothing signed.")
             return
-        if not choice:
-            continue
-        verdict = "pass" if choice == "y" else "blocked"
-        assessments[service] = {
-            "reviewed_utc": datetime.now(UTC).isoformat(),
-            "verdict": verdict,
-            "records": list(group),
-        }
-        for item in group.values():
-            item.update(verdict=verdict, owner_review=f"#/assessments/{service}")
+    else:
+        mode = "expiry" if expiry_only or resume else "r"
+    if mode == "all":
+        for service, group in groups.items():
+            if any(item["verdict"] != "pass" for item in group.values()):
+                record_verdict(draft, service, group, "pass")
         save()
+        print("All 44 results accepted and saved.")
+    elif mode == "r":
+        for service, group in groups.items():
+            show_group(service, group, scopes, results)
+            choice = prompt_group(group)
+            if choice == "q":
+                print("Saved unsigned progress. Run again with --resume.")
+                return
+            if choice:
+                record_verdict(
+                    draft, service, group, "pass" if choice == "y" else "blocked"
+                )
+                save()
 
     blocked = sum(r["verdict"] != "pass" for r in draft["records"].values())
     if blocked:
         print(
-            f"{blocked} decisions remain blocked. Run again to resume. Nothing signed."
+            f"{blocked} decisions remain blocked. Nothing signed. "
+            "To accept all results, run ./scripts/review-connectors.sh --resume and type ALL."
         )
         return
     expires = prompt_expiry()
@@ -501,11 +559,13 @@ def review(work: Path, *, renew=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--renew", action="store_true")
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--renew", action="store_true")
+    options.add_argument("--resume", action="store_true")
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     try:
-        review(args.directory, renew=args.renew)
+        review(args.directory, renew=args.renew, resume=args.resume)
     except (KeyboardInterrupt, EOFError):
         sys.exit("\nStopped. Run again to resume.")
     except (InvalidSignature, Denied, KeyError, TypeError, AttributeError):

@@ -16,9 +16,14 @@ the monorepo root with Python 3.12 and the [Agent connector dependencies](../sub
 Select a candidate or pass the directory containing `tests.md` and `bundle/`.
 The script checks the report against the release, displays each connector's
 interactive and unattended results and saves your assessment in `review.json`.
-Press Enter to keep a decision or `q` to resume later. After all groups pass,
-choose an expiry and type `SIGN` to sign and verify the file offline.
-Running the command again verifies an existing signature without replacing it.
+Press Enter to keep a decision or `q` to resume later.
+
+Run `./scripts/review-connectors.sh --resume` to open the last saved unsigned
+review. To choose a different draft, append its candidate directory. Type
+`ALL` to accept all 44 results together, including any groups you previously
+blocked, or `r` to review by connector. Accepting a denial confirms that the
+operation stayed blocked. Once all results pass, choose an expiry and type
+`SIGN` to sign and verify offline. Run without flags to verify a signed release.
 
 To revise a signed review, run `./scripts/review-connectors.sh --renew`.
 Select the original candidate. Press Enter to review the groups again, or

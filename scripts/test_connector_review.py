@@ -79,11 +79,66 @@ class ConnectorReview(unittest.TestCase):
         )
         self.report.write_text("\n".join(lines) + "\n")
 
-    def review(self, answers, *, renew=False, work=None):
+    def review(self, answers, *, renew=False, resume=False, work=None):
         import connector_review
 
         with patch("builtins.input", side_effect=answers):
-            connector_review.review(work or self.work, renew=renew)
+            connector_review.review(work or self.work, renew=renew, resume=resume)
+
+    def test_resume_all_keeps_policy_and_requires_separate_signature(self):
+        self.review([""] * 5)
+        before = decode(self.index.read_bytes())
+        self.assertIn("--resume", self.output.getvalue())
+        self.review(["ALL", ""], resume=True)
+        saved = decode(self.index.read_bytes())
+        self.assertEqual(saved["expires"], 0)
+        self.assertFalse(self.signature.exists())
+        self.assertFalse(self.keys.exists())
+        self.assertEqual(len(saved["records"]), 44)
+        for name, record in saved["records"].items():
+            service = audit.CONNECTORS[name[0]]
+            self.assertEqual(record["verdict"], "pass")
+            self.assertEqual(record["decision"], before["records"][name]["decision"])
+            self.assertEqual(record["report"], self.references[name])
+            self.assertIn(name, saved["assessments"][service]["records"])
+        self.password.side_effect = ["disposable review test"] * 2
+        self.review(["7", "SIGN", "yes"], resume=True)
+        Release(self.bundle, self.keys / "trust.json")
+        signed = self.index.read_bytes()
+        with self.assertRaisesRegex(ValueError, "--renew"):
+            self.review([], resume=True)
+        self.assertEqual(signed, self.index.read_bytes())
+
+    def test_resume_enter_never_accepts_or_silently_overrides_a_block(self):
+        self.review(["y", "n", "q"])
+        before = self.index.read_bytes()
+        self.review(["", "q"], resume=True)
+        self.assertEqual(before, self.index.read_bytes())
+        self.assertIn("previous block for Kubernetes", self.output.getvalue())
+        self.review(["all", "1", ""], resume=True)
+        after = decode(self.index.read_bytes())
+        self.assertEqual(
+            after["assessments"]["GitHub"], decode(before)["assessments"]["GitHub"]
+        )
+        self.assertEqual(after["assessments"]["Kubernetes"]["verdict"], "pass")
+        self.assertFalse(self.signature.exists())
+
+    def test_resume_validates_evidence_and_saves_all_or_nothing(self):
+        with self.assertRaisesRegex(ValueError, "No saved review"):
+            self.review([], resume=True)
+        self.review(["q"])
+        before = self.index.read_bytes()
+
+        def edit_report(prompt):
+            self.report.write_bytes(self.report.read_bytes() + b"\n")
+            return "ALL"
+
+        with self.assertRaisesRegex(ValueError, "changed during"):
+            self.review(edit_report, resume=True)
+        with self.assertRaisesRegex(ValueError, "evidence changed"):
+            self.review([], resume=True)
+        self.assertEqual(before, self.index.read_bytes())
+        self.assertFalse(self.signature.exists())
 
     def signed_source(self):
         self.password.side_effect = ["temporary fixture passphrase"] * 2
