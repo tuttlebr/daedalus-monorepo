@@ -186,6 +186,17 @@ for the backend Deployment. The [permission service](../submodules/daedalus-agen
 checks the signed [connector matrix](service-connections.md#draft-approval-matrix),
 calls the Kubernetes API and saves a receipt in its persistent journal.
 The operator compares that receipt with the current Deployment status.
+The monorepo [deployment command](service-integration.md#deploy-the-connectors)
+checks the owner signature, application images and access rules before
+upgrading the connector's standalone Helm release. The operator enrolls a
+short-lived Pod-bound token for the named Deployment and disconnects after
+checking the receipt.
+
+The [public GitHub receiver](../deploy/connector-g1) is a separate,
+source-only option for a signed commit metadata read. Its authority has
+its own journal and connects to the receiver over TLS. Only the receiver
+can contact the reviewed GitHub API address. Chat continues to use the
+existing GitHub integration.
 
 The v1 API calls the cluster-only broker at `exploration-workers` on TCP 8443.
 Each command, preview and startup check opens a fresh TLS channel. This lets

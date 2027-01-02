@@ -1,0 +1,172 @@
+{{- if .Values.enabled }}
+{{- $suffix := trunc 16 .Values.reviewSha256 }}
+{{- range $role, $name := dict "authority" "daedalus-connector-authority-g1" "receiver" "daedalus-connector-g1-receiver" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: {{ $name }}
+      annotations:
+        daedalus.ai/connector-review-sha256: {{ $.Values.reviewSha256 | quote }}
+    spec:
+      serviceAccountName: daedalus-connector-g1
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # Kubernetes requires a nameserver with policy None. No resolver runs here.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers: ["127.0.0.1"]
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $role }}
+          image: {{ $.Values.image | quote }}
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: POD_UID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.uid
+          {{- if eq $role "authority" }}
+            - name: SSL_CERT_FILE
+              value: /trust/ca.crt
+            - name: SSL_CERT_DIR
+              value: /runtime/private/empty
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              umask 077
+              mkdir -p /state/private /runtime/private/empty
+              chmod 0700 /state/private /runtime/private
+              if [ -S /runtime/private/authority.sock ]; then
+                unlink /runtime/private/authority.sock
+              fi
+              cat /store-key/key > /runtime/private/key
+              exec python -m connectors serve \
+                --socket /runtime/private/authority.sock --database /state/private/authority.db \
+                --release /release --trust /trust/trust.json \
+                --clients /clients/clients.json --key /runtime/private/key
+          {{- else }}
+          command: ["python", "-I", "-B", "/srv/scripts/connector_public_github.py"]
+          args:
+            - --github-ip
+            - {{ $.Values.githubIP | quote }}
+            - --repository
+            - {{ $.Values.repository | quote }}
+          ports:
+            - {name: https, containerPort: 8443, protocol: TCP}
+          {{- end }}
+          readinessProbe:
+            initialDelaySeconds: 3
+            exec:
+              command:
+                {{- if eq $role "authority" }}
+                - /bin/sh
+                - -ec
+                - |
+                  test -S /runtime/private/authority.sock
+                  python -m connectors verify /release --trust /trust/trust.json >/dev/null
+                {{- else }}
+                - python
+                - -c
+                - |
+                  import socket, ssl
+                  from connectors.release import Release
+                  release = Release("/release", "/trust/trust.json")
+                  binding, = release.bindings.values()
+                  peer = binding["peer"]
+                  if peer["address"] != "{{ $.Values.address }}" or peer["port"] != 8443:
+                      raise SystemExit(1)
+                  context = ssl.create_default_context(cafile="/trust/ca.crt")
+                  with socket.create_connection(("127.0.0.1", 8443), timeout=3) as sock:
+                      context.wrap_socket(sock, server_hostname=peer["host"]).close()
+                {{- end }}
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 25m
+              memory: 48Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - {name: release, mountPath: /release, readOnly: true}
+            - {name: trust, mountPath: /trust, readOnly: true}
+            {{- if eq $role "authority" }}
+            - {name: runtime, mountPath: /runtime}
+            - {name: state, mountPath: /state}
+            - {name: clients, mountPath: /clients, readOnly: true}
+            - {name: store-key, mountPath: /store-key, readOnly: true}
+            {{- else }}
+            - {name: code, mountPath: /srv/scripts, readOnly: true}
+            - {name: tls, mountPath: /tls, readOnly: true}
+            - {name: registry, mountPath: /access, readOnly: true}
+            {{- end }}
+      volumes:
+        - name: release
+          secret:
+            secretName: daedalus-connector-g1-release-{{ $suffix }}
+            defaultMode: 0440
+        - name: trust
+          secret:
+            secretName: daedalus-connector-g1-trust-{{ $suffix }}
+            defaultMode: 0440
+        {{- if eq $role "authority" }}
+        - name: runtime
+          emptyDir:
+            medium: Memory
+            sizeLimit: 2Mi
+        - name: state
+          persistentVolumeClaim:
+            claimName: daedalus-connector-g1-state
+        - name: clients
+          secret:
+            secretName: daedalus-connector-g1-clients
+            defaultMode: 0440
+        - name: store-key
+          secret:
+            secretName: daedalus-connector-g1-store
+            defaultMode: 0440
+        {{- else }}
+        - name: code
+          configMap:
+            name: daedalus-connector-g1-code-{{ $suffix }}
+            defaultMode: 0440
+        - name: tls
+          secret:
+            secretName: daedalus-connector-g1-tls-{{ $suffix }}
+            defaultMode: 0440
+        - name: registry
+          secret:
+            secretName: daedalus-connector-g1-registry-{{ $suffix }}
+            defaultMode: 0440
+        {{- end }}
+{{- end }}
+{{- end }}

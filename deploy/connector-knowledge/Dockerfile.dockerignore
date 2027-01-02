@@ -1,0 +1,7 @@
+**
+!scripts
+scripts/**
+!scripts/connector_receiver.py
+!scripts/connector_sandbox.py
+!scripts/connector_public_github.py
+!scripts/connector_knowledge.py

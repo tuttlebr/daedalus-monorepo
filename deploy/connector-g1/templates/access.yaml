@@ -1,0 +1,22 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: daedalus-connector-g1
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: daedalus-connector-g1-receiver
+  namespace: {{ .Release.Namespace }}
+spec:
+  type: ClusterIP
+  clusterIP: {{ .Values.address | quote }}
+  selector:
+    app.kubernetes.io/name: daedalus-connector-g1-receiver
+  ports:
+    - name: https
+      protocol: TCP
+      port: 8443
+      targetPort: 8443

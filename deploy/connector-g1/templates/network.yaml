@@ -1,0 +1,42 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: daedalus-connector-authority-g1
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: daedalus-connector-authority-g1
+  policyTypes: ["Ingress", "Egress"]
+  ingress: []
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: daedalus-connector-g1-receiver
+      ports:
+        - {protocol: TCP, port: 8443}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: daedalus-connector-g1-receiver
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: daedalus-connector-g1-receiver
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: daedalus-connector-authority-g1
+      ports:
+        - {protocol: TCP, port: 8443}
+  egress:
+    - to:
+        - ipBlock:
+            cidr: {{ printf "%s/32" .Values.githubIP | quote }}
+      ports:
+        - {protocol: TCP, port: 443}

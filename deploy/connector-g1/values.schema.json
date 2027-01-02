@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "image", "reviewSha256", "address", "githubIP", "repository"],
+  "properties": {
+    "enabled": {"type": "boolean"},
+    "image": {"type": "string", "pattern": "^[a-zA-Z0-9._:/-]+@sha256:[0-9a-f]{64}$"},
+    "reviewSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "address": {
+      "type": "string",
+      "format": "ipv4",
+      "pattern": "^(10|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168)\\."
+    },
+    "githubIP": {
+      "type": "string",
+      "format": "ipv4",
+      "not": {"pattern": "^(0|10|127|169\\.254|172\\.(1[6-9]|2[0-9]|3[01])|192\\.168|22[4-9]|2[3-5][0-9])\\."}
+    },
+    "repository": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100}$",
+      "not": {"pattern": "/\\.{1,2}$"}
+    }
+  }
+}

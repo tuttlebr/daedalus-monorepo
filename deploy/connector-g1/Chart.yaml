@@ -1,0 +1,5 @@
+apiVersion: v2
+name: connector-g1
+description: Isolated authority and public GitHub commit receiver
+type: application
+version: 0.1.0

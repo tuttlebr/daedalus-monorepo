@@ -1,0 +1,7 @@
+# Supply the reviewed, non-secret values from scripts/connector_g1_resources.py.
+enabled: false
+image: ""
+reviewSha256: ""
+address: ""
+githubIP: ""
+repository: ""

@@ -37,6 +37,88 @@ Before stopping a workload, [verify the signed release offline](../submodules/da
 with the exact authority image planned for deployment. The check covers all
 44 decisions even when the first rollout uses one connector operation.
 
+## Deploy the connectors
+
+On the configured operator host, run `make deploy` from the monorepo root.
+The target handles two separate Helm releases in the `daedalus` namespace.
+For each one it uses the most recently signed local review. It checks all
+44 decisions, test evidence, deployed images, the exact binding and the
+reviewed network rules. It stops on an invalid signature or a changed
+target. A second run with the same verified inputs keeps the Helm revision.
+
+| Command | What it does |
+| --- | --- |
+| `make deploy-check` | Check signed releases and live prerequisites without applying a release or issuing a credential. |
+| `make prepare-github` | Check the public monorepo's current remote main commit and prepare a private GitHub review. |
+| `make deploy` | Resume a pending GitHub review on a terminal, verify signatures, install or renew the selected releases and check each new deployment with a read. |
+| `make deploy CANDIDATE="$candidate"` | Select exactly one private candidate directory, including for a staged renewal. |
+| `make connector-status` | Read each deployed target once or recover its outstanding receipt. Use `CANDIDATE` to select one. |
+
+For a pending GitHub review, inspect the repository ID, commit and
+receiver in the terminal. Use `ALL` to accept all test results or `r` to
+review the groups. Choose the expiry, type `SIGN` and unlock the owner key
+locally. Leaving the review unsigned stops the command before deployment.
+You can also sign separately with `./scripts/review-connectors.sh --resume`.
+Each signature covers only the resources in that review.
+
+The [K1 chart](../submodules/daedalus-agent/helm/connector-k1/README.md)
+reads one backend Deployment by UID. The [G1 chart](../deploy/connector-g1)
+reads the additions and deletions for one commit in the public monorepo.
+The authority uses a release-specific bearer to reach the receiver. The
+receiver validates that exact request, checks both repository IDs and
+requests public data from the pinned GitHub API address without passing
+on the bearer. A new commit or changed address needs a fresh review.
+Neither release changes chat, repair, HTML delivery or memory routing.
+
+### Set up the operator host
+
+Use Python 3.12 with the Agent connector requirements, PyYAML, Helm 3,
+kubectl, the pinned Agent checkout and Context's local `.env`. The owner
+review tool maintains `~/.config/daedalus/connector-release/trust.json`
+and the encrypted owner key. Keep them on the operator host. Put
+`deployment.json` in that same directory, with the independently selected
+Kubernetes context and the absolute path of the K1 operator directory.
+Keep directories at mode `0700` and files at `0600`. For an existing
+installation retain its caller files, database key location and tickets.
+
+```json
+{"context":"your-approved-context","k1_work":"/absolute/private/k1"}
+```
+
+The [preparation guide](connector-preparation.md) describes how to build
+a candidate from private inputs. For GitHub, start with a signed K1
+candidate so `make prepare-github` can reuse the verified owner and image
+digests. Preparation chooses an unused address in the cluster's Service
+range and validates the exact Service with a server-side dry run. The
+address is allocated only at installation. The receiver certificate and
+operator files live under
+`${XDG_STATE_HOME:-$HOME/.local/state}/daedalus-co-design/connector-g1`.
+Back up this directory and the K1 operator directory privately.
+
+On first installation the script installs the access rules, checks
+effective permissions, creates separate host and enrollment callers, a
+database key and a retained journal claim, then enables one authority.
+Helm receives configuration and Secret names. The six signed files, public
+trust and receiver credentials are mounted separately. The GitHub receiver
+stores a hash of its credential. Its TLS certificate lasts a year.
+Caller registrations last 30 days. A GitHub registration lasts up to
+30 days or the signed expiry, whichever comes first. Run `make deploy`
+during the final day of a registration to rotate it without changing the
+binding. If a Secret update is interrupted, rerun the same command to
+finish it. Use `make prepare-github` for a new TLS identity before the
+certificate expires. A changed identity requires a new signature.
+
+### Recover a connector rollout
+
+An upgrade saves the prior Helm values, manifest and an online SQLite
+backup under the private operator directory. Helm rolls back a failed
+upgrade. A failed read check restores the previous revision when no ticket
+is outstanding. If dispatch may have occurred, keep the ticket, claim and
+key. Run `make connector-status` against that release to fetch the receipt.
+If the receipt remains unresolved, reconcile it against the authority
+journal before attempting another deployment. To restore a settled earlier
+release, select its still-valid candidate explicitly with `CANDIDATE`.
+
 ## Verify a connector status read
 
 The [K1 chart](../submodules/daedalus-agent/helm/connector-k1/README.md) runs

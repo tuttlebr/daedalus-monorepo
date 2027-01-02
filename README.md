@@ -144,6 +144,12 @@ For the settings at each end of a connection, see the [service integration guide
 
 ## Deploy the current checkout
 
+Run `make deploy` from the monorepo root to install or renew the
+[signed connector releases](docs/service-integration.md#deploy-the-connectors).
+Use `make deploy-check` for a preflight and `make connector-status` for a
+verified operator read. The root target leaves the application, scheduled
+jobs, memory service and model providers in place.
+
 To deploy the versions pinned by the latest monorepo `main`, run these commands
 from the root of the build host's `main` checkout.
 

@@ -55,18 +55,14 @@ def private(path):
     return path.read_bytes()
 
 
-def status(work, trust, context, directory):
-    release = Release(work / "bundle", trust)
+def status(work, trust, context, directory, *, bundle=None):
+    if bundle is None and (work / "current").exists():
+        bundle = Path(private(work / "current").decode()) / "bundle"
+    release = Release(bundle or work / "bundle", trust)
     (binding,) = release.bindings.values()
     require(binding["operation"] == OPERATION)
     require(binding["account"] == f"system:serviceaccount:{NAMESPACE}:{ACCOUNT}")
     owner, scope = binding["owner"], binding["scope"]
-    target = {"operation": OPERATION, "resource": binding["resource"]}
-    review = (work / "bundle/review.json").read_bytes()
-    inventory = (work / "bundle/inventory.json").read_bytes()
-    require(sha(review) == release.version)
-    require(sha(inventory) == decode(review)["bundle_sha256"])
-    image = "@sha256:" + decode(inventory)["builds"]["authority_image"]
 
     def kube(*args, namespace=NAMESPACE, data=b""):
         return kubectl(
@@ -114,21 +110,55 @@ def status(work, trust, context, directory):
             "observed": generation == observed,
         }
 
+    def credential(name, uid):
+        request = (
+            "create",
+            "token",
+            ACCOUNT,
+            "--duration=10m",
+            "--bound-object-kind=Pod",
+            f"--bound-object-name={name}",
+            f"--bound-object-uid={uid}",
+        )
+        return kube(*request).decode().strip(), int(time.time()) + 540
+
+    def compare(result):
+        actual = deployment()
+        require(result["uid"] == scope["uid"])
+        require(all(result[key] == value for key, value in actual.items()))
+        return actual
+
+    deployment()
+    return read_once(work, directory, release, kube, "k1", {}, credential, compare)
+
+
+def read_once(work, directory, release, kube, code, args, credential, compare):
+    """Operate a single read-only authority, or recover its outstanding ticket."""
+    (binding,) = release.bindings.values()
+    require({"k1": OPERATION, "g1": "github.read_commit"}[code] == binding["operation"])
+    owner, scope = binding["owner"], binding["scope"]
+    target = {"operation": binding["operation"], "resource": binding["resource"]}
+    review = (release.directory / "review.json").read_bytes()
+    inventory = (release.directory / "inventory.json").read_bytes()
+    require(sha(review) == release.version)
+    require(sha(inventory) == decode(review)["bundle_sha256"])
+    image = "@sha256:" + decode(inventory)["builds"]["authority_image"]
+
     def pod():
-        (item,) = decode(kube("get", "pods", "-l", SELECTOR, "-o", "json"))["items"]
+        selector = f"app.kubernetes.io/name=daedalus-connector-authority-{code}"
+        (item,) = decode(kube("get", "pods", "-l", selector, "-o", "json"))["items"]
         meta, spec, state = item["metadata"], item["spec"], item["status"]
         require(not meta.get("deletionTimestamp") and state["phase"] == "Running")
         conditions = {c["type"]: c["status"] for c in state["conditions"]}
         require(conditions.get("Ready") == "True")
         digest = meta["annotations"]["daedalus.ai/connector-review-sha256"]
         require(digest == release.version)
-        require(spec["serviceAccountName"] == ACCOUNT)
+        require(spec["serviceAccountName"] == f"daedalus-connector-{code}")
         require(spec["automountServiceAccountToken"] is False)
         (authority,) = [c for c in spec["containers"] if c["name"] == "authority"]
         require(authority["image"].endswith(image))
         return meta["name"], meta["uid"]
 
-    deployment()
     name, uid = pod()
     tokens = {
         role: private(work / "callers" / f"{role}.token").decode().strip()
@@ -154,7 +184,7 @@ def status(work, trust, context, directory):
         require(reply["ok"] is True)
         return reply["value"]
 
-    path = work / "k1-ticket.json"
+    path = work / f"{code}-ticket.json"
     sent = None
     if path.exists():
         # Never replace a connection or issue another proposal while recovering.
@@ -163,17 +193,7 @@ def status(work, trust, context, directory):
         ticket = saved["ticket"]
     else:
         require(not path.is_symlink() and call("catalog") == {"operations": []})
-        expires = int(time.time()) + 540
-        request = (
-            "create",
-            "token",
-            ACCOUNT,
-            "--duration=10m",
-            "--bound-object-kind=Pod",
-            f"--bound-object-name={name}",
-            f"--bound-object-uid={uid}",
-        )
-        bearer = kube(*request).decode().strip()
+        bearer, expires = credential(name, uid)
         try:
             result = call("connect", **target, credential=bearer, expires=expires)
             require(result["connected"] is True)
@@ -182,7 +202,7 @@ def status(work, trust, context, directory):
             proposal = call(
                 "propose",
                 **target,
-                args={},
+                args=args,
                 run=secrets.token_hex(16),
                 conversation=secrets.token_hex(16),
             )
@@ -211,9 +231,7 @@ def status(work, trust, context, directory):
     require(result["state"] == "completed")
     try:
         require(sent is None or sent == result)
-        actual = deployment()
-        require(result["result"]["uid"] == scope["uid"])
-        require(all(result["result"][key] == value for key, value in actual.items()))
+        actual = compare(result["result"])
     finally:
         require(call("disconnect", **target)["connected"] is False)
         path.unlink()

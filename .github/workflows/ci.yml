@@ -38,15 +38,15 @@ jobs:
         env:
           PYTHONPATH: submodules/daedalus-agent
         run: python scripts/check_connector_policy.py
-      - name: Test interactive connector review, signing and status reads
+      - name: Test signed releases, receiver credentials and connector deployment
         env:
           PYTHONPATH: submodules/daedalus-agent
         run: |
           bash -n scripts/review-connectors.sh
+          bash -n scripts/deploy-connectors.sh
+          python -m pip install -r requirements-dev.txt
           python -m pip install --require-hashes -r submodules/daedalus-agent/connectors/requirements.txt
-          python -m unittest discover -s scripts -p test_connector_review.py
-          python -m unittest discover -s scripts -p test_connector_status.py
-      - run: python -m pip install -r requirements-dev.txt
+          python -m unittest discover -s scripts -p 'test_connector*.py'
       - name: Check integration contracts and evaluation tools
         run: |
           python -m unittest discover -s .agents/skills/daedalus-co-design/scripts
